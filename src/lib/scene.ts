@@ -1,7 +1,7 @@
 // Draws the battle, with the bar chart of results in front of it.
 import { BINS, BINS_PER_SIDE, FULL_HEALTH, isOver, TURNS, type Actor, type Side } from './battle';
 import { drawLabel, drawRect } from './font';
-import { box, MODELS, paint, transform } from './models';
+import { box, buildTree, MODELS, paint, transform } from './models';
 import {
   fillTriangle,
   mix,
@@ -20,35 +20,41 @@ import { barHeight, TICKS_PER_SECOND, type Showcase, type Simulation } from './s
 export interface Palette {
   skyTop: Color;
   horizon: Color;
-  ground: Color;
+  cloud: Color;
+  cloudShade: Color;
   /** Color of the sunlight or moonlight; full white leaves colors unchanged. */
   light: Color;
   shadow: Color;
 }
 
 export const DAY: Palette = {
-  skyTop: [40, 112, 216],
-  horizon: [192, 224, 232],
-  ground: [152, 176, 104],
-  light: [255, 250, 232],
-  shadow: [112, 116, 156],
+  skyTop: [32, 104, 224],
+  horizon: [136, 200, 248],
+  cloud: [255, 255, 255],
+  cloudShade: [200, 224, 248],
+  light: [255, 252, 240],
+  shadow: [132, 128, 168],
 };
 
 export const NIGHT: Palette = {
-  skyTop: [8, 8, 40],
-  horizon: [72, 80, 136],
-  ground: [48, 72, 96],
-  light: [184, 196, 240],
-  shadow: [60, 64, 124],
+  skyTop: [8, 8, 48],
+  horizon: [56, 72, 144],
+  cloud: [104, 112, 176],
+  cloudShade: [72, 80, 144],
+  light: [176, 192, 248],
+  shadow: [64, 68, 136],
 };
 
-const CAMERA: Camera = { position: { x: 0, y: 3.9, z: -9.6 }, pitch: 0.24, focalLength: 292 };
-const LIGHT: Vec3 = { x: -0.45, y: 0.7, z: -0.55 };
-const FOG_START = 13;
-const FOG_END = 34;
+const CAMERA: Camera = { position: { x: 0, y: 3.9, z: -9.6 }, pitch: 0.24, focalLength: 350 };
+const LIGHT: Vec3 = { x: 0.22, y: 0.62, z: -0.75 };
+const FOG_START = 22;
+const FOG_END = 70;
 
 const WHITE: Color = [255, 255, 255];
-const STONE: Color = [184, 168, 144];
+const GRASS: Color = [72, 160, 64];
+const GRASS_DARK: Color = [48, 128, 56];
+const EARTH: Color = [152, 104, 64];
+const CLIFF: Color = [216, 136, 72];
 const WIN: Color = [64, 136, 248];
 const LOSS: Color = [232, 72, 64];
 const HEAL: Color = [120, 240, 144];
@@ -74,19 +80,57 @@ interface Placement {
 }
 
 const PLACEMENTS: Record<Actor, Placement> = {
-  medic: { x: -3.7, z: 0.9, facing: 1, size: 1.2, height: 1.75, side: 'party' },
-  cannon: { x: -2.65, z: 0.1, facing: 1, size: 1.2, height: 1.75, side: 'party' },
-  blade: { x: -1.5, z: -0.7, facing: 1, size: 1.2, height: 1.75, side: 'party' },
-  robot: { x: 2.1, z: 0.2, facing: -1, size: 0.92, height: 2.9, side: 'robot' },
+  medic: { x: -3.75, z: 0.7, facing: 1, size: 0.92, height: 2.05, side: 'party' },
+  cannon: { x: -2.6, z: 0.2, facing: 1, size: 0.92, height: 2.05, side: 'party' },
+  blade: { x: -1.45, z: -0.6, facing: 1, size: 0.92, height: 2.05, side: 'party' },
+  robot: { x: 2.2, z: 0.2, facing: -1, size: 0.88, height: 2.8, side: 'robot' },
 };
 /** From far to near, so that closer actors cover those behind them. */
 const DRAW_ORDER: readonly Actor[] = ['medic', 'cannon', 'robot', 'blade'];
 
-function drawSky(frame: Frame, palette: Palette): void {
-  const horizonRow = frame.height * 0.3;
+/** Puffs that make up the clouds: center, then radius, in pixels. */
+const PUFFS = [
+  [6, 30, 9],
+  [20, 23, 13],
+  [37, 27, 10],
+  [146, 32, 9],
+  [160, 25, 13],
+  [177, 29, 11],
+  [192, 34, 7],
+  [322, 32, 10],
+  [339, 24, 14],
+  [357, 28, 11],
+  [371, 34, 7],
+] as const;
+
+function drawSky(frame: Frame, palette: Palette, ticks: number): void {
+  const horizonRow = frame.height * 0.36;
   for (let y = 0; y < frame.height; y++) {
     const color = mix(palette.skyTop, palette.horizon, Math.min(1, y / horizonRow));
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, color);
+  }
+  // Paint every puff's shaded underside before any of the bright tops, so they join up.
+  const drift = ticks * 0.04;
+  for (const [x, y, radius] of PUFFS) {
+    drawPuff(frame, { x: x + drift, y: y + 3, radius }, palette.cloudShade);
+  }
+  for (const [x, y, radius] of PUFFS) {
+    drawPuff(frame, { x: x + drift, y, radius: radius - 1 }, palette.cloud);
+  }
+}
+
+/** A filled circle with a flattened base. It wraps around as the clouds drift. */
+function drawPuff(
+  frame: Frame,
+  { x, y, radius }: { x: number; y: number; radius: number },
+  color: Color,
+): void {
+  for (let row = -radius; row <= radius * 0.5; row++) {
+    const half = Math.floor(Math.sqrt(radius ** 2 - row ** 2));
+    for (let column = -half; column <= half; column++) {
+      const wrapped = (Math.round(x) + column + frame.width) % frame.width;
+      setPixel(frame, wrapped, Math.max(0, Math.round(y + row)), color);
+    }
   }
 }
 
@@ -127,48 +171,107 @@ function tiles(columns: number, rows: number, make: (i: number, j: number) => Fa
   ).flat();
 }
 
-function buildGround(color: Color): Face[] {
-  return tiles(16, 13, (i, j) =>
-    box({
-      at: [(i - 7.5) * 3, 0, j * 3 - 5],
-      size: [3, 0, 3],
-      color: mix(color, WHITE, ((i * 7 + j * 5) % 4) * 0.05),
-    }),
-  );
+/** A repeatable stand-in for a random number from 0 to 1. */
+function scatter(i: number, j: number): number {
+  const value = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return value - Math.floor(value);
 }
 
-const STAGE_COLUMNS = 9;
-const TILE = 1.05;
-
-function stageColor(i: number, j: number): Color {
-  return mix(STONE, [120, 100, 96], (i + j) % 2 === 0 ? 0.35 : 0);
+/** A flat square, centered on a point. */
+function tile({ x, y, z }: Vec3, size: number, color: Color): Face[] {
+  const half = size / 2;
+  const a = { x: x - half, y, z: z - half };
+  const b = { x: x - half, y, z: z + half };
+  const c = { x: x + half, y, z: z + half };
+  const d = { x: x + half, y, z: z - half };
+  return [
+    { points: [a, b, c], color },
+    { points: [a, c, d], color },
+  ];
 }
 
-const STAGE_WALLS: Face[] = tiles(STAGE_COLUMNS, 1, (i) =>
-  box({ at: [(i - 4) * TILE, 0, -1.35], size: [TILE, STAGE_TOP, TILE], color: stageColor(i, 0) }),
+/** Uneven greens that read as grass from a distance. */
+function grassColor(i: number, j: number): Color {
+  return mix(GRASS, GRASS_DARK, scatter(i, j));
+}
+
+const GROUND: Face[] = tiles(24, 15, (i, j) =>
+  tile({ x: (i - 11.5) * 2.6, y: 0, z: j * 2.6 - 4 }, 2.6, grassColor(i, j)),
 );
 
-const STAGE_FLOOR: Face[] = tiles(STAGE_COLUMNS, 4, (i, j) =>
+/** The battle is on a grassy bluff with bare earth at the front. */
+const STAGE_FRONT = -1.9;
+const STAGE_WIDTH = 11.2;
+
+const STAGE_WALLS: Face[] = tiles(14, 3, (i, j) =>
   box({
-    at: [(i - 4) * TILE, STAGE_TOP, j * TILE - 1.35],
-    size: [TILE, 0, TILE],
-    color: stageColor(i, j),
+    at: [(i - 6.5) * 0.8, (j * STAGE_TOP) / 3, STAGE_FRONT + 0.4],
+    size: [0.8, STAGE_TOP / 3, 0.8],
+    // Lighter toward the top, like layers of soil.
+    color: mix(EARTH, [96, 64, 48], (2 - j) * 0.22 + scatter(i, j) * 0.22),
   }),
 );
 
-/** Ruined towers in the distance. */
-const RUINS: Face[] = [
-  [-9, 12, 3.4],
-  [-6.2, 15, 5.2],
-  [-3.4, 13, 2.2],
-  [0.6, 17, 4.2],
-  [4.6, 14, 2.6],
-  [7.6, 16, 5.6],
-  [10.4, 12, 3],
-].flatMap(([x = 0, z = 0, height = 0]) => [
-  ...box({ at: [x, 0, z], size: [1.7, height, 1.7], color: STONE, taper: 0.8 }),
-  ...box({ at: [x, height, z], size: [1.8, 0.4, 1.8], color: [152, 128, 120] }),
+const STAGE_FLOOR: Face[] = tiles(28, 14, (i, j) =>
+  tile(
+    { x: (i + 0.5) * 0.4 - STAGE_WIDTH / 2, y: STAGE_TOP, z: STAGE_FRONT + (j + 0.5) * 0.4 },
+    0.4,
+    mix(grassColor(i, j + 40), [160, 216, 88], j === 0 ? 0.5 : 0.12),
+  ),
+);
+
+/** Brown cliffs with grass on top. */
+const CLIFFS: Face[] = [
+  [-19, 25, 10, 2],
+  [-11, 28, 9, 3.4],
+  [-3.5, 30, 8, 1.7],
+  [4, 27, 8, 2.4],
+  [12, 30, 11, 3.7],
+  [21, 25, 9, 2.2],
+].flatMap(([x = 0, z = 0, width = 0, height = 0], i) => [
+  ...box({
+    at: [x, 0, z],
+    size: [width, height * 0.55, 5],
+    color: mix(CLIFF, EARTH, 0.6),
+    taper: 0.94,
+  }),
+  ...box({
+    at: [x, height * 0.55, z],
+    size: [width * 0.94, height * 0.45, 4.7],
+    color: mix(CLIFF, WHITE, (i % 3) * 0.06),
+    taper: 0.9,
+  }),
+  ...box({ at: [x, height, z], size: [width * 0.88, 0.45, 4.5], color: GRASS, taper: 0.9 }),
 ]);
+
+const TREES: Face[][] = [
+  [-12.5, 18, 1.5],
+  [-10, 20, 1.4],
+  [-7.4, 17, 1.5],
+  [-0.9, 19, 1.3],
+  [1.4, 17, 1.5],
+  [3.4, 19, 1.3],
+  [9.4, 17, 1.5],
+  [12, 19, 1.4],
+  [-7.4, 9, 1.35],
+  [7.7, 9.5, 1.4],
+]
+  .sort(([, first = 0], [, second = 0]) => second - first)
+  .map(([x = 0, z = 0, size = 0]) => buildTree(x, z, size));
+
+/** A dark patch on the grass under someone's feet. */
+function buildShadow(actor: Actor): Face[] {
+  const { x, z, size } = PLACEMENTS[actor];
+  const radius = (actor === 'robot' ? 1.25 : 0.48) * size;
+  const edge = (index: number): Vec3 => {
+    const angle = (index / 8) * Math.PI * 2;
+    return { x: x + Math.cos(angle) * radius, y: STAGE_TOP, z: z + Math.sin(angle) * radius * 0.8 };
+  };
+  return Array.from({ length: 8 }, (_, i) => ({
+    points: [{ x, y: STAGE_TOP, z }, edge(i + 1), edge(i)],
+    color: [32, 80, 48],
+  }));
+}
 
 /** How far through the current turn we are, from 0 to 1. The hit lands halfway. */
 function progress({ elapsed, duration }: Showcase): number {
@@ -228,7 +331,7 @@ function buildActor(actor: Actor, showcase: Showcase, ticks: number): Face[] {
 
   // Everyone turns partly toward the camera. Turning, rather than mirroring, keeps the
   // triangles facing outward.
-  const turn = rotateY(facing === 1 ? -0.4 : Math.PI + 0.6);
+  const turn = rotateY(facing === 1 ? -0.62 : Math.PI + 0.6);
   return transform(paint(MODELS[actor], recolor), (point) => {
     const turned = turn({ x: point.x + forward, y: point.y * stretch + hop, z: point.z });
     return { x: turned.x * size + x, y: turned.y * size + STAGE_TOP, z: turned.z * size + z };
@@ -322,11 +425,13 @@ export function drawScene(frame: Frame, simulation: Simulation, palette: Palette
   const view: View = { frame, palette, sway: rotateY(angle) };
 
   // Each layer is in front of the one before it.
-  drawSky(frame, palette);
-  drawFaces(view, buildGround(palette.ground));
-  drawFaces(view, RUINS);
+  drawSky(frame, palette, ticks);
+  drawFaces(view, GROUND);
+  drawFaces(view, CLIFFS);
+  for (const tree of TREES) drawFaces(view, tree);
   drawFaces(view, STAGE_WALLS);
   drawFaces(view, STAGE_FLOOR);
+  for (const actor of DRAW_ORDER) drawFaces(view, buildShadow(actor));
   for (const actor of DRAW_ORDER) drawFaces(view, buildActor(actor, showcase, ticks));
   drawFaces(view, buildShot(showcase));
   drawHealthBar(view, 'party', showcase.health.party);
