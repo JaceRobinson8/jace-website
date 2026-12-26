@@ -1,63 +1,97 @@
 ---
 import { Image } from 'astro:assets';
 import headshot from '../assets/headshot.jpeg';
+import Scene from '../components/Scene.astro';
 import { resume } from '../data/resume';
 import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/paths';
 ---
 
 <Layout>
-  <div class="intro">
+  <Scene />
+  <section class="intro window">
+    <div class="portrait">
+      <Image
+        src={headshot}
+        alt={`Portrait of ${resume.name}`}
+        width={160}
+        height={160}
+        densities={[1, 2]}
+        loading="eager"
+      />
+    </div>
     <div>
       <h1>{resume.name}</h1>
       <p class="headline">{resume.headline}</p>
+      <p>{resume.summary}</p>
+      <a class="action" href={withBase('/resume/')}>
+        Read the full resume
+      </a>
     </div>
-    <Image
-      class="headshot"
-      src={headshot}
-      alt={`Portrait of ${resume.name}`}
-      width={160}
-      height={160}
-      densities={[1, 2]}
-      loading="eager"
-    />
-  </div>
-  <p>{resume.summary}</p>
-
-  <p>
-    <a href={withBase('/resume/')}>Read the full resume</a>
-  </p>
+  </section>
 </Layout>
 
 <style>
+  /* Overlaps the scene, like a dialogue box at the bottom of the screen. */
   .intro {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    display: grid;
+    grid-template-columns: auto 1fr;
     gap: 1.5rem;
-    margin-bottom: 1.5rem;
+    margin-top: -2.5rem;
   }
 
-  .headshot {
-    flex-shrink: 0;
-    border-radius: 50%;
+  .portrait {
+    align-self: start;
+    padding: 4px;
+    background: var(--bevel);
+    clip-path: var(--chamfer);
   }
 
-  @media (max-width: 36rem) {
-    .intro {
-      flex-direction: column-reverse;
-      align-items: flex-start;
-    }
+  .portrait img {
+    display: block;
+    clip-path: var(--chamfer);
+  }
 
-    .headshot {
-      width: 7.5rem;
-      height: 7.5rem;
-    }
+  h1 {
+    margin-bottom: 0.25rem;
   }
 
   .headline {
     margin: 0;
     color: var(--muted);
-    font-size: 1.25rem;
+    font-size: 1.2rem;
+    font-weight: 600;
+  }
+
+  .action {
+    display: inline-block;
+    padding: 0.5rem 1.25rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    text-decoration: none;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+
+  .action:hover,
+  .action:focus-visible {
+    background: var(--text);
+    color: var(--window-bottom);
+    outline: none;
+  }
+
+  @media (max-width: 36rem) {
+    .intro {
+      grid-template-columns: 1fr;
+    }
+
+    .portrait {
+      justify-self: start;
+    }
+
+    .portrait img {
+      width: 7rem;
+      height: 7rem;
+    }
   }
 </style>

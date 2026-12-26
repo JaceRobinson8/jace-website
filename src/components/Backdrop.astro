@@ -1,0 +1,49 @@
+---
+import { makeFacets } from '../lib/facets';
+
+const size = 150;
+const facets = makeFacets(10, 7, size);
+---
+
+<svg
+  viewBox={`${size} ${size} ${size * 8} ${size * 5}`}
+  preserveAspectRatio="xMidYMid slice"
+  shape-rendering="crispEdges"
+  aria-hidden="true"
+>
+  {facets.map(({ points, tone }) => (
+    <polygon points={points} class:list={`tone-${tone}`} />
+  ))}
+</svg>
+
+<style>
+  svg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+  }
+
+  .tone-0 {
+    fill: var(--facet-0);
+  }
+
+  .tone-1 {
+    fill: var(--facet-1);
+  }
+
+  .tone-2 {
+    fill: var(--facet-2);
+  }
+
+  .tone-3 {
+    fill: var(--facet-3);
+  }
+
+  @media print {
+    svg {
+      display: none;
+    }
+  }
+</style>

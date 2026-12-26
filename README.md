@@ -42,6 +42,14 @@ Edit `src/data/resume.ts`. The home and resume pages both read from it, and your
 
 This repo is public, so keep the original CV and private contact details out of it.
 
+## Change the look
+
+The style is modeled on PlayStation 1 games. Day is a bright theme and night is a blue menu theme. Visitors start with whichever matches their device, and the button in the top menu switches and remembers their choice.
+
+- **Colors and window frames:** the variables at the top of `src/styles/global.css`.
+- **Home page scene:** `src/lib/scene.ts` holds the island, drone and day/night palettes. `src/lib/polygons.ts` draws the triangles.
+- **Panels:** add `class="window"` to any element to give it the beveled frame.
+
 ## Where things are
 
 | Path                | What it holds                               |

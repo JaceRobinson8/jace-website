@@ -10,6 +10,10 @@ export default defineConfig({
   base: '/jace-website',
   integrations: [sitemap()],
   markdown: {
-    shikiConfig: { themes: { light: 'github-light', dark: 'github-dark' } },
+    shikiConfig: {
+      themes: { light: 'github-light', dark: 'github-dark' },
+      // Leave choosing between them to global.css.
+      defaultColor: false,
+    },
   },
 });

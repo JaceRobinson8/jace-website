@@ -1,0 +1,126 @@
+---
+// A low-resolution canvas, stretched so its pixels show. See src/lib/scene.ts for the drawing.
+---
+
+<div class="scene">
+  <canvas
+    width="320"
+    height="150"
+    role="img"
+    aria-label="A low-poly drone hovering over a small island"
+  ></canvas>
+  <button type="button" hidden>
+    Pause
+  </button>
+</div>
+
+<script>
+  import { createFrame } from '../lib/polygons';
+  import { DAY, drawScene, NIGHT } from '../lib/scene';
+  import { resolveTheme } from '../lib/theme';
+
+  const FRAMES_PER_SECOND = 20;
+
+  function startScene(canvas: HTMLCanvasElement, button: HTMLButtonElement) {
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const frame = createFrame(canvas.width, canvas.height);
+    const image = new ImageData(frame.pixels, frame.width, frame.height);
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let onScreen = true;
+    let tick = 0;
+
+    const draw = () => {
+      const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
+      drawScene(frame, tick / FRAMES_PER_SECOND, theme === 'night' ? NIGHT : DAY);
+      context.putImageData(image, 0, 0);
+    };
+    const updateButton = () => {
+      button.textContent = playing ? 'Pause' : 'Play';
+    };
+
+    button.addEventListener('click', () => {
+      playing = !playing;
+      updateButton();
+    });
+    // Redraw when the theme changes, even while paused.
+    dark.addEventListener('change', draw);
+    new MutationObserver(draw).observe(document.documentElement, {
+      attributeFilter: ['data-theme'],
+    });
+    new IntersectionObserver(([entry]) => {
+      onScreen = entry?.isIntersecting ?? true;
+    }).observe(canvas);
+
+    setInterval(() => {
+      if (!playing || !onScreen || document.hidden) return;
+      tick += 1;
+      draw();
+    }, 1000 / FRAMES_PER_SECOND);
+
+    updateButton();
+    button.hidden = false;
+    draw();
+  }
+
+  const canvas = document.querySelector<HTMLCanvasElement>('.scene canvas');
+  const button = document.querySelector<HTMLButtonElement>('.scene button');
+  if (canvas && button) startScene(canvas, button);
+</script>
+
+<style>
+  .scene {
+    position: relative;
+    padding: 4px;
+    background: var(--bevel);
+    clip-path: var(--chamfer);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--sky);
+    clip-path: var(--chamfer);
+    image-rendering: pixelated;
+  }
+
+  button {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    padding: 0.2rem 0.75rem;
+    border: 0;
+    background: var(--window-bottom);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    cursor: pointer;
+  }
+
+  button:hover,
+  button:focus-visible {
+    background: var(--accent);
+    color: var(--on-accent);
+    outline: none;
+  }
+
+  /* Crop the sides on phones, so the scene isn't tiny. */
+  @media (max-width: 36rem) {
+    canvas {
+      aspect-ratio: 5 / 4;
+      object-fit: cover;
+      object-position: 70%;
+    }
+  }
+
+  @media print {
+    .scene {
+      display: none;
+    }
+  }
+</style>

@@ -8,6 +8,8 @@ const posts = await getPosts();
 ---
 
 <Layout title="Blog" description={`Blog posts by ${resume.name}`}>
-  <h1>Blog</h1>
-  <PostList posts={posts} />
+  <div class="window">
+    <h1>Blog</h1>
+    <PostList posts={posts} />
+  </div>
 </Layout>

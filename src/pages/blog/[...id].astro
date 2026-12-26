@@ -20,7 +20,7 @@ const { Content } = await render(post);
 ---
 
 <Layout title={title} description={description} type="article">
-  <article>
+  <article class="window">
     <h1>{title}</h1>
     <p class="muted">
       <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>

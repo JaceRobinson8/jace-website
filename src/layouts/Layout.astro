@@ -1,8 +1,14 @@
 ---
+import '@fontsource/chakra-petch/latin-400.css';
+import '@fontsource/chakra-petch/latin-400-italic.css';
+import '@fontsource/chakra-petch/latin-600.css';
+import '@fontsource/chakra-petch/latin-700.css';
+import Backdrop from '../components/Backdrop.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { resume } from '../data/resume';
 import { withBase } from '../lib/paths';
+import { THEME_KEY } from '../lib/theme';
 import '../styles/global.css';
 
 interface Props {
@@ -22,6 +28,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Runs before anything is drawn, so a saved theme doesn't flash the other one first. -->
+    <script is:inline define:vars={{ THEME_KEY }}>
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved) document.documentElement.dataset.theme = saved;
+      } catch {
+        // Storage can be blocked; the device's setting still applies.
+      }
+    </script>
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -30,7 +45,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:type" content={type} />
     <meta property="og:url" content={canonical} />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
-    <link rel="icon" href={withBase('/favicon.ico')} />
     <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
     <link
       rel="alternate"
@@ -40,6 +54,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     />
   </head>
   <body>
+    <Backdrop />
     <a class="skip-link" href="#main">
       Skip to content
     </a>
