@@ -54,13 +54,14 @@ export const NIGHT: Palette = {
   robot: [235, 98, 99],
 };
 
-/** Sizes in pixels are for a frame this big, and scale with the width of others. */
+/** Sizes in pixels are for a scene this big, and scale to fit frames of other shapes. */
 const FULL_SIZE = { width: 384, height: 160 };
 const FOCAL_LENGTH = 350;
 const CAMERA_POSITION: Vec3 = { x: 0, y: 3.9, z: -9.6 };
 
-function scaleOf(frame: Frame): number {
-  return frame.width / FULL_SIZE.width;
+/** How large the fighters are drawn in a frame, compared with full size. */
+export function scaleOf({ width, height }: { width: number; height: number }): number {
+  return Math.min(width / FULL_SIZE.width, height / FULL_SIZE.height);
 }
 
 function cameraFor(frame: Frame): Camera {
@@ -129,7 +130,7 @@ function drawSky(frame: Frame, palette: Palette, ticks: number): void {
   }
   // Paint every puff's shaded underside before any of the bright tops, so they join up.
   const puffs = PUFFS.map(([x, y, radius]) => ({
-    x: (x + ticks * 0.04) * scale,
+    x: frame.width / 2 + (x - FULL_SIZE.width / 2 + ticks * 0.04) * scale,
     y: frame.height / 2 + (y - FULL_SIZE.height / 2) * scale,
     radius: Math.round(radius * scale),
   }));
@@ -222,18 +223,18 @@ const GROUND: Face[] = tiles(24, 15, (i, j) =>
 
 /** The battle is on a grassy bluff with bare earth at the front. */
 const STAGE_FRONT = -1.9;
-const STAGE_WIDTH = 11.2;
+const STAGE_WIDTH = 16;
 
-const STAGE_WALLS: Face[] = tiles(14, 3, (i, j) =>
+const STAGE_WALLS: Face[] = tiles(20, 3, (i, j) =>
   box({
-    at: [(i - 6.5) * 0.8, (j * STAGE_TOP) / 3, STAGE_FRONT + 0.4],
+    at: [(i - 9.5) * 0.8, (j * STAGE_TOP) / 3, STAGE_FRONT + 0.4],
     size: [0.8, STAGE_TOP / 3, 0.8],
     // Lighter toward the top, like layers of soil.
     color: mix(EARTH, [96, 64, 48], (2 - j) * 0.22 + scatter(i, j) * 0.22),
   }),
 );
 
-const STAGE_FLOOR: Face[] = tiles(28, 14, (i, j) =>
+const STAGE_FLOOR: Face[] = tiles(40, 14, (i, j) =>
   tile(
     { x: (i + 0.5) * 0.4 - STAGE_WIDTH / 2, y: STAGE_TOP, z: STAGE_FRONT + (j + 0.5) * 0.4 },
     0.4,
@@ -412,7 +413,7 @@ function drawDamage(view: View, { outcome, health, progress }: Showcase): void {
   const rise = progress - 0.5;
   const scale = Math.round(2 * scaleOf(view.frame));
   // There is no room for numbers in the smaller scenes.
-  if (isOver(health) || rise < 0 || scale < 1 || view.frame.width < 192) return;
+  if (isOver(health) || rise < 0 || scale < 1) return;
   const spot = above(view, outcome.target === 'robot' ? 'robot' : 'cannon', -0.75 + rise * 0.7);
   if (!spot) return;
   const text = outcome.change === 0 ? 'MISS' : String(Math.abs(outcome.change) * DAMAGE_SCALE);

@@ -3,7 +3,7 @@
 import { FULL_HEALTH, type Health, type Side } from './battle';
 import { drawLabel, drawRect } from './font';
 import { copyInto, createFrame, mix, type Color, type Frame } from './polygons';
-import { createBackdrop, drawScene, type Palette } from './scene';
+import { createBackdrop, drawScene, scaleOf, type Palette } from './scene';
 import {
   hasEnded,
   showcaseAt,
@@ -17,8 +17,8 @@ import {
 const BACKGROUND: Color = [16, 16, 40];
 const WHITE: Color = [255, 255, 255];
 const MAX_ROWS = 32;
-/** Narrower tiles than this are drawn as meters. */
-const MIN_SCENE_WIDTH = 96;
+/** Tiles where the fighters would be smaller than this are drawn as meters. */
+const MIN_SCENE_SCALE = 0.25;
 const MIN_LABEL_WIDTH = 48;
 
 export interface Grid {
@@ -26,17 +26,29 @@ export interface Grid {
   rows: number;
 }
 
-/** The number of tiles doubles each round, first across and then down. */
-export function gridFor(round: number): Grid {
-  const rows = Math.min(MAX_ROWS, 2 ** Math.floor(round / 2));
+interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * The number of tiles doubles each round, by splitting them across and down in turn. Wide
+ * frames are split across first and tall ones down first, which leaves the most room.
+ */
+export function gridFor(round: number, frame: Size): Grid {
+  const isTall = frame.height > frame.width / 2;
+  const halvings = isTall ? Math.ceil(round / 2) : Math.floor(round / 2);
+  const rows = Math.min(MAX_ROWS, 2 ** halvings);
   return { columns: 2 ** round / rows, rows };
 }
 
-interface Tile {
+function hasScene(tile: Size): boolean {
+  return scaleOf(tile) >= MIN_SCENE_SCALE;
+}
+
+interface Tile extends Size {
   x: number;
   y: number;
-  width: number;
-  height: number;
 }
 
 /** What is already on the canvas, so that finished battles are only drawn once. */
@@ -70,9 +82,9 @@ function isCurrent(painted: Painted, simulation: Simulation, palette: Palette): 
 
 function startPainting(frame: Frame, simulation: Simulation, palette: Palette): Painted {
   const { round } = simulation;
-  const { width, height } = tileAt(frame, gridFor(round), 0);
+  const { width, height } = tileAt(frame, gridFor(round, frame), 0);
   // A single battle has a moving camera, so its backdrop can't be reused.
-  const isStill = round > 0 && width >= MIN_SCENE_WIDTH;
+  const isStill = round > 0 && hasScene({ width, height });
   const backdrop = isStill ? createBackdrop(createFrame(width, height), palette) : null;
   drawRect(frame, { x: 0, y: 0, width: frame.width, height: frame.height }, BACKGROUND);
   return { simulation, round, palette, done: new Set(), backdrop };
@@ -91,7 +103,7 @@ function tileAt(frame: Frame, { columns, rows }: Grid, index: number): Tile {
 
 function drawTiles(frame: Frame, simulation: Simulation, painted: Painted): void {
   const { finished, live, round } = simulation;
-  const grid = gridFor(round);
+  const grid = gridFor(round, frame);
   const turns = turnsPlayed(simulation);
 
   const drawOnce = (index: number, health: Health) => {
@@ -112,7 +124,7 @@ function drawTiles(frame: Frame, simulation: Simulation, painted: Painted): void
 }
 
 function drawTile(frame: Frame, tile: Tile, showcase: Showcase, painted: Painted): void {
-  if (tile.width >= MIN_SCENE_WIDTH) drawSceneTile(frame, tile, showcase, painted);
+  if (hasScene(tile)) drawSceneTile(frame, tile, showcase, painted);
   else drawMeter(frame, tile, showcase.health, painted.palette);
 
   const side = winner(showcase.health);
@@ -148,18 +160,18 @@ function drawMeter(frame: Frame, tile: Tile, health: Health, palette: Palette): 
   drawRect(frame, { ...area, x: tile.x + width - robot, width: robot }, dim(palette.robot));
 }
 
-function labelWinner(frame: Frame, { x, y, width, height }: Tile, side: Side): void {
+function labelWinner(frame: Frame, tile: Tile, side: Side): void {
+  const { x, y, width, height } = tile;
   const name = side === 'party' ? 'PARTY' : 'ROBOT';
-  const isLarge = width >= 192;
-  const scale = width > 192 ? 3 : isLarge ? 2 : 1;
+  const size = scaleOf(tile);
+  const isLarge = size >= 0.4;
   // Below the fighters' feet, or in the middle of a meter.
-  const isScene = width >= MIN_SCENE_WIDTH;
-  const top = isScene ? height / 2 + width * 0.13 : (height - 5) / 2;
+  const top = hasScene(tile) ? height / 2 + size * 50 : (height - 5) / 2;
   drawLabel(frame, {
     text: isLarge ? `${name} WINS` : name,
     x: x + width / 2,
     y: y + top,
     color: WHITE,
-    scale,
+    scale: Math.max(1, Math.round(size * 3 + 0.4)),
   });
 }

@@ -4,15 +4,19 @@
 // See src/lib/battle.ts for the rules, src/lib/simulation.ts for the pace, and src/lib/arena.ts
 // for the drawing.
 import ResultsChart from './ResultsChart.astro';
+import ResultsTable from './ResultsTable.astro';
 ---
 
 <div class="scene">
-  <canvas
-    width="384"
-    height="160"
-    role="img"
-    aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
-  ></canvas>
+  <div class="views">
+    <canvas
+      width="384"
+      height="160"
+      role="img"
+      aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
+    ></canvas>
+    <ResultsChart />
+  </div>
   <div class="menu" hidden>
     <div class="controls">
       <button type="button" data-action="play">
@@ -49,7 +53,7 @@ import ResultsChart from './ResultsChart.astro';
       </div>
     </dl>
   </div>
-  <ResultsChart />
+  <ResultsTable />
 </div>
 
 <script>
@@ -58,12 +62,21 @@ import ResultsChart from './ResultsChart.astro';
   import { formatPercent } from '../lib/chart';
   import { createChart } from '../lib/chartView';
   import { createArena } from '../lib/arena';
-  import { DAY, NIGHT } from '../lib/scene';
-  import { createSimulation, finish, isFinished, step, TICKS_PER_SECOND } from '../lib/simulation';
+  import { DAY, NIGHT, type Palette } from '../lib/scene';
+  import {
+    createSimulation,
+    finish,
+    isFinished,
+    step,
+    TICKS_PER_SECOND,
+    type Simulation,
+  } from '../lib/simulation';
   import { resolveTheme } from '../lib/theme';
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
+  // Matches the layout below: the picture is taller when it sits beside the chart.
+  const sideBySide = matchMedia('(min-width: 48rem)');
 
   function newSimulation() {
     const simulation = createSimulation(Math.floor(Math.random() * 1_000_000));
@@ -75,9 +88,18 @@ import ResultsChart from './ResultsChart.astro';
     const context = canvas.getContext('2d');
     if (!context) return;
 
-    const frame = createFrame(canvas.width, canvas.height);
-    const drawArena = createArena(frame);
-    const image = new ImageData(frame.pixels, frame.width, frame.height);
+    // Returns a function that draws at the size that suits the current layout.
+    const createPicture = () => {
+      canvas.height = sideBySide.matches ? 256 : 160;
+      const frame = createFrame(canvas.width, canvas.height);
+      const image = new ImageData(frame.pixels, frame.width, frame.height);
+      const drawArena = createArena(frame);
+      return (current: Simulation, palette: Palette) => {
+        drawArena(current, palette);
+        context.putImageData(image, 0, 0);
+      };
+    };
+    let drawPicture = createPicture();
     const playButton = scene.querySelector('[data-action="play"]');
     let simulation = newSimulation();
     let playing = !reducedMotion.matches;
@@ -87,13 +109,11 @@ import ResultsChart from './ResultsChart.astro';
       const element = scene.querySelector(`[data-stat="${stat}"]`);
       if (element) element.textContent = text;
     };
-    const chart = scene.querySelector<HTMLElement>('.chart');
-    const drawChart = chart && createChart(chart);
+    const drawChart = createChart(scene);
     const draw = () => {
       const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
-      drawArena(simulation, theme === 'night' ? NIGHT : DAY);
-      context.putImageData(image, 0, 0);
-      drawChart?.(simulation.tally);
+      drawPicture(simulation, theme === 'night' ? NIGHT : DAY);
+      drawChart(simulation.tally);
       const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
       show('wins', wins.toLocaleString('en-US'));
       show('losses', losses.toLocaleString('en-US'));
@@ -125,6 +145,10 @@ import ResultsChart from './ResultsChart.astro';
 
     // Redraw when the theme changes, even while paused.
     dark.addEventListener('change', draw);
+    sideBySide.addEventListener('change', () => {
+      drawPicture = createPicture();
+      draw();
+    });
     new MutationObserver(draw).observe(document.documentElement, {
       attributeFilter: ['data-theme'],
     });
@@ -141,8 +165,9 @@ import ResultsChart from './ResultsChart.astro';
 
     setPlaying(playing);
     draw();
-    scene.querySelector('.menu')?.removeAttribute('hidden');
-    chart?.removeAttribute('hidden');
+    for (const part of scene.querySelectorAll('.chart, .menu, .table')) {
+      part.removeAttribute('hidden');
+    }
   }
 
   const scene = document.querySelector<HTMLElement>('.scene');
@@ -157,10 +182,16 @@ import ResultsChart from './ResultsChart.astro';
     clip-path: var(--chamfer);
   }
 
+  .views {
+    display: grid;
+    gap: 4px;
+  }
+
   canvas {
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: 384 / 160;
     background: var(--sky);
     clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
     image-rendering: pixelated;
@@ -234,15 +265,38 @@ import ResultsChart from './ResultsChart.astro';
     font-variant-numeric: tabular-nums;
   }
 
-  @media (max-width: 36rem) {
+  /* Wider than the text below, but never so wide that the statistics fall off the screen. */
+  @media (min-width: 48rem) {
+    .scene {
+      width: min(72rem, 100vw - 2.5rem, max(46rem, (100svh - 14rem) * 3));
+      margin-left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .views {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    canvas {
+      aspect-ratio: 384 / 256;
+      clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
+    }
+  }
+
+  @media (max-width: 47.99rem) {
     .menu {
       flex-direction: column;
       align-items: stretch;
-      padding: 0.6rem 1rem 0.75rem;
+      gap: 0.4rem;
+      padding: 0.5rem 1rem;
     }
 
     .controls {
       flex-direction: row;
+    }
+
+    button {
+      font-size: 0.8rem;
     }
 
     .stats {
@@ -250,6 +304,7 @@ import ResultsChart from './ResultsChart.astro';
       grid-auto-flow: row;
       gap: 0 1.25rem;
       font-size: 0.8rem;
+      line-height: 1.4;
     }
   }
 

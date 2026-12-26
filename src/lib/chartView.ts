@@ -1,4 +1,5 @@
-// Connects the chart's numbers to the page. The elements are in src/components/ResultsChart.astro.
+// Connects the chart's numbers to the page. The elements are in src/components/ResultsChart.astro
+// and ResultsTable.astro.
 import {
   axisTop,
   buildBars,
@@ -94,7 +95,7 @@ function watchColumns(columns: readonly HTMLElement[], onChange: (bin: number) =
   });
 }
 
-/** Returns a function that redraws the chart. */
+/** Returns a function that redraws the chart and table inside `chart`. */
 export function createChart(chart: HTMLElement): (tally: Tally) => void {
   const columns = [...chart.querySelectorAll<HTMLElement>('.column')];
   const tooltip = chart.querySelector<HTMLElement>('.tooltip');

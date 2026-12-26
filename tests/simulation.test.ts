@@ -62,10 +62,10 @@ test('a run takes about a minute at most', () => {
   }
 });
 
-test('the grid has one whole-pixel tile per battle', () => {
+test.each([160, 256])('a frame %d pixels tall has one whole-pixel tile per battle', (height) => {
   for (let round = 0; round <= LAST_ROUND; round++) {
-    const { columns, rows } = gridFor(round);
+    const { columns, rows } = gridFor(round, { width: 384, height });
     expect(columns * rows).toBe(2 ** round);
-    expect([384 % columns, 160 % rows]).toEqual([0, 0]);
+    expect([384 % columns, height % rows]).toEqual([0, 0]);
   }
 });

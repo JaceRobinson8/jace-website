@@ -1,0 +1,78 @@
+---
+// The same numbers as the chart, for reading exactly or with a screen reader.
+import { buildBars, describeBin, formatPercent } from '../lib/chart';
+import { createTally } from '../lib/sampling';
+import { EXACT } from '../lib/simulation';
+
+const bars = buildBars(createTally(EXACT.weights.length), EXACT);
+---
+
+<details class="table" hidden>
+  <summary>Show the numbers</summary>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Result</th>
+        <th scope="col">Battles</th>
+        <th scope="col">Share</th>
+        <th scope="col">Exact</th>
+      </tr>
+    </thead>
+    <tbody>
+      {bars.map(({ exact }, bin) => (
+        <tr>
+          <th scope="row">{describeBin(bin)}</th>
+          <td data-cell="battles" />
+          <td data-cell="share" />
+          <td>{formatPercent(exact)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</details>
+
+<style>
+  .table {
+    margin-top: 4px;
+    padding: 0.4rem 1.25rem;
+    background: light-dark(#fbfdff, #0b1230);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  .table[hidden] {
+    display: none;
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-block: 0.5rem;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 0.25rem 0 0.25rem 0.75rem;
+    border-bottom: 1px solid light-dark(#d9e3ee, #26315c);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  thead th,
+  thead th:first-child {
+    color: var(--muted);
+    font-weight: 600;
+  }
+</style>
