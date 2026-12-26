@@ -1,0 +1,13 @@
+---
+import PostList from '../../components/PostList.astro';
+import { resume } from '../../data/resume';
+import Layout from '../../layouts/Layout.astro';
+import { getPosts } from '../../lib/posts';
+
+const posts = await getPosts();
+---
+
+<Layout title="Blog" description={`Blog posts by ${resume.name}`}>
+  <h1>Blog</h1>
+  <PostList posts={posts} />
+</Layout>

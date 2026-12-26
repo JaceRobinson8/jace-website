@@ -1,5 +1,9 @@
 {
   "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    // `list[i]` has type `T | undefined`, so you must handle a missing item.
+    "noUncheckedIndexedAccess": true
+  },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"]
+  "exclude": ["dist", "coverage"]
 }

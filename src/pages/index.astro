@@ -1,11 +1,38 @@
 ---
-import Welcome from '../components/Welcome.astro';
+import PostList from '../components/PostList.astro';
+import { resume } from '../data/resume';
 import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/paths';
+import { getPosts } from '../lib/posts';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const recentPosts = (await getPosts()).slice(0, 3);
 ---
 
 <Layout>
-	<Welcome />
+  <h1>{resume.name}</h1>
+  <p class="headline">{resume.headline}</p>
+  <p>{resume.summary}</p>
+
+  <h2>Highlights</h2>
+  <ul>
+    {resume.highlights.map((highlight) => (
+      <li>{highlight}</li>
+    ))}
+  </ul>
+  <p>
+    <a href={withBase('/resume/')}>Read the full resume</a>
+  </p>
+
+  <h2>Recent posts</h2>
+  <PostList posts={recentPosts} />
+  <p>
+    <a href={withBase('/blog/')}>See all posts</a>
+  </p>
 </Layout>
+
+<style>
+  .headline {
+    color: var(--muted);
+    font-size: 1.25rem;
+  }
+</style>

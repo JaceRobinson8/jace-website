@@ -1,0 +1,61 @@
+---
+import { resume } from '../data/resume';
+import { withBase } from '../lib/paths';
+
+const links = [
+  { label: 'Resume', href: withBase('/resume/') },
+  { label: 'Blog', href: withBase('/blog/') },
+];
+const current = Astro.url.pathname;
+---
+
+<header class="site-header">
+  <a class="site-name" href={withBase('/')}>
+    {resume.name}
+  </a>
+  <nav aria-label="Main">
+    {links.map(({ label, href }) => (
+      <a href={href} aria-current={current.startsWith(href) ? 'true' : undefined}>
+        {label}
+      </a>
+    ))}
+  </nav>
+</header>
+
+<style>
+  .site-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 1.5rem;
+    padding-block: 2rem 3rem;
+  }
+
+  .site-name {
+    color: var(--text);
+    font-weight: 650;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    gap: 1.25rem;
+  }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  nav a:hover,
+  nav a[aria-current] {
+    color: var(--accent);
+  }
+
+  @media print {
+    .site-header {
+      display: none;
+    }
+  }
+</style>
