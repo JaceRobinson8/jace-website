@@ -1,0 +1,98 @@
+---
+import { resume } from '../data/resume';
+import { withBase } from '../lib/paths';
+import ThemeButton from './ThemeButton.astro';
+
+const links = [
+  { label: 'Resume', href: withBase('/resume/') },
+  { label: 'Blog', href: withBase('/blog/') },
+];
+const current = Astro.url.pathname;
+---
+
+<header class="site-header window">
+  <a class="site-name" href={withBase('/')}>
+    {resume.name}
+  </a>
+  <nav aria-label="Main">
+    {links.map(({ label, href }) => (
+      <a href={href} aria-current={current.startsWith(href) ? 'true' : undefined}>
+        {label}
+      </a>
+    ))}
+  </nav>
+  <ThemeButton />
+</header>
+
+<style>
+  .site-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    margin-block: 1.25rem 1.5rem;
+    padding-block: 1rem;
+  }
+
+  .site-name {
+    margin-right: auto;
+    color: var(--text);
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  nav a {
+    position: relative;
+    padding-left: 1.4rem;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  /* The menu cursor: a small triangle beside the chosen item. */
+  nav a:hover::before,
+  nav a:focus-visible::before,
+  nav a[aria-current]::before {
+    content: '';
+    position: absolute;
+    top: 0.5em;
+    left: var(--cursor-left, 0.45rem);
+    width: 0.65rem;
+    height: 0.8rem;
+    background: var(--marker);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  @media (max-width: 36rem) {
+    .site-header {
+      column-gap: 0.5rem;
+      padding-inline: 1rem;
+    }
+
+    .site-name {
+      font-size: 1rem;
+    }
+
+    nav {
+      gap: 0;
+    }
+
+    nav a {
+      --cursor-left: 0.2rem;
+      font-size: 1rem;
+      padding-left: 1.05rem;
+    }
+  }
+
+  @media print {
+    .site-header {
+      display: none;
+    }
+  }
+</style>

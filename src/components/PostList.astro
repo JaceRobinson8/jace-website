@@ -1,0 +1,64 @@
+---
+import { formatDate } from '../lib/dates';
+import { withBase } from '../lib/paths';
+import type { Post } from '../lib/posts';
+
+interface Props {
+  posts: Pick<Post, 'id' | 'data'>[];
+}
+
+const { posts } = Astro.props;
+---
+
+{posts.length === 0 ? (
+  <p>No posts yet.</p>
+) : (
+  <ul>
+    {posts.map(({ id, data }) => (
+      <li>
+        <time datetime={data.pubDate.toISOString()}>{formatDate(data.pubDate)}</time>
+        <div>
+          <a href={withBase(`/blog/${id}/`)}>{data.title}</a>
+          {data.draft && <span class="draft">Draft</span>}
+          <p>{data.description}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+)}
+
+<style>
+  ul {
+    display: grid;
+    gap: 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 0.25rem 1rem;
+  }
+
+  time,
+  p {
+    color: var(--muted);
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+  }
+
+  .draft {
+    margin-left: 0.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 36rem) {
+    li {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,37 @@
+---
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import { formatDate } from '../../lib/dates';
+import { getPosts, type Post } from '../../lib/posts';
+
+// Astro calls this at build time to find out which pages to generate: one per post.
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const { title, description, pubDate, updatedDate, tags } = post.data;
+const { Content } = await render(post);
+---
+
+<Layout title={title} description={description} type="article">
+  <article class="window">
+    <h1>{title}</h1>
+    <p class="muted">
+      <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+      {updatedDate && (
+        <>
+          {' · Updated '}
+          <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
+        </>
+      )}
+      {tags.length > 0 && ` · ${tags.join(', ')}`}
+    </p>
+    <Content />
+  </article>
+</Layout>

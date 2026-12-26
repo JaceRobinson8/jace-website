@@ -1,0 +1,316 @@
+---
+// A live Monte Carlo simulation: how often does the party beat the robot? Each visitor gets
+// their own random seed, but every run converges on the same answer.
+// See src/lib/battle.ts for the rules, src/lib/simulation.ts for the pace, and src/lib/arena.ts
+// for the drawing.
+import ResultsChart from './ResultsChart.astro';
+import ResultsTable from './ResultsTable.astro';
+---
+
+<div class="scene">
+  <div class="views">
+    <canvas
+      width="384"
+      height="160"
+      role="img"
+      aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
+    ></canvas>
+    <ResultsChart />
+  </div>
+  <div class="menu" hidden>
+    <div class="controls">
+      <button type="button" data-action="play">
+        Pause
+      </button>
+      <button type="button" data-action="reseed">
+        New seed
+      </button>
+    </div>
+    <dl class="stats">
+      <div>
+        <dt>Party wins</dt>
+        <dd data-stat="wins"></dd>
+      </div>
+      <div>
+        <dt>Robot wins</dt>
+        <dd data-stat="losses"></dd>
+      </div>
+      <div>
+        <dt>Win chance</dt>
+        <dd data-stat="chance"></dd>
+      </div>
+      <div>
+        <dt title="95% confidence interval">Margin</dt>
+        <dd data-stat="margin"></dd>
+      </div>
+      <div>
+        <dt>Battles</dt>
+        <dd data-stat="battles"></dd>
+      </div>
+      <div>
+        <dt>Seed</dt>
+        <dd data-stat="seed"></dd>
+      </div>
+    </dl>
+  </div>
+  <ResultsTable />
+</div>
+
+<script>
+  import { createFrame } from '../lib/polygons';
+  import { estimateWinChance } from '../lib/battle';
+  import { formatPercent } from '../lib/chart';
+  import { createChart } from '../lib/chartView';
+  import { createArena } from '../lib/arena';
+  import { DAY, NIGHT, type Palette } from '../lib/scene';
+  import {
+    createSimulation,
+    finish,
+    isFinished,
+    step,
+    TICKS_PER_SECOND,
+    type Simulation,
+  } from '../lib/simulation';
+  import { resolveTheme } from '../lib/theme';
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  // Matches the layout below: the picture is taller when it sits beside the chart.
+  const sideBySide = matchMedia('(min-width: 48rem)');
+
+  function newSimulation() {
+    const simulation = createSimulation(Math.floor(Math.random() * 1_000_000));
+    if (reducedMotion.matches) finish(simulation);
+    return simulation;
+  }
+
+  function startScene(scene: HTMLElement, canvas: HTMLCanvasElement) {
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    // Returns a function that draws at the size that suits the current layout.
+    const createPicture = () => {
+      canvas.height = sideBySide.matches ? 256 : 160;
+      const frame = createFrame(canvas.width, canvas.height);
+      const image = new ImageData(frame.pixels, frame.width, frame.height);
+      const drawArena = createArena(frame);
+      return (current: Simulation, palette: Palette) => {
+        drawArena(current, palette);
+        context.putImageData(image, 0, 0);
+      };
+    };
+    let drawPicture = createPicture();
+    const playButton = scene.querySelector('[data-action="play"]');
+    let simulation = newSimulation();
+    let playing = !reducedMotion.matches;
+    let onScreen = true;
+
+    const show = (stat: string, text: string) => {
+      const element = scene.querySelector(`[data-stat="${stat}"]`);
+      if (element) element.textContent = text;
+    };
+    const drawChart = createChart(scene);
+    const draw = () => {
+      const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
+      drawPicture(simulation, theme === 'night' ? NIGHT : DAY);
+      drawChart(simulation.tally);
+      const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
+      show('wins', wins.toLocaleString('en-US'));
+      show('losses', losses.toLocaleString('en-US'));
+      show('chance', wins + losses > 0 ? formatPercent(chance) : '?');
+      show('margin', `±${formatPercent(margin)}`);
+      show('battles', (wins + losses).toLocaleString('en-US'));
+      show('seed', String(simulation.seed).padStart(6, '0'));
+    };
+    const setPlaying = (value: boolean) => {
+      playing = value;
+      const label = isFinished(simulation) ? 'Replay' : playing ? 'Pause' : 'Play';
+      if (playButton) playButton.textContent = label;
+    };
+
+    playButton?.addEventListener('click', () => {
+      if (isFinished(simulation)) {
+        simulation = createSimulation(simulation.seed);
+        setPlaying(true);
+        draw();
+        return;
+      }
+      setPlaying(!playing);
+    });
+    scene.querySelector('[data-action="reseed"]')?.addEventListener('click', () => {
+      simulation = newSimulation();
+      setPlaying(!reducedMotion.matches);
+      draw();
+    });
+
+    // Redraw when the theme changes, even while paused.
+    dark.addEventListener('change', draw);
+    sideBySide.addEventListener('change', () => {
+      drawPicture = createPicture();
+      draw();
+    });
+    new MutationObserver(draw).observe(document.documentElement, {
+      attributeFilter: ['data-theme'],
+    });
+    new IntersectionObserver(([entry]) => {
+      onScreen = entry?.isIntersecting ?? true;
+    }).observe(canvas);
+
+    setInterval(() => {
+      if (!playing || !onScreen || document.hidden) return;
+      step(simulation);
+      if (isFinished(simulation)) setPlaying(false);
+      draw();
+    }, 1000 / TICKS_PER_SECOND);
+
+    setPlaying(playing);
+    draw();
+    for (const part of scene.querySelectorAll('.chart, .menu, .table')) {
+      part.removeAttribute('hidden');
+    }
+  }
+
+  const scene = document.querySelector<HTMLElement>('.scene');
+  const canvas = scene?.querySelector('canvas');
+  if (scene && canvas) startScene(scene, canvas);
+</script>
+
+<style>
+  .scene {
+    padding: 4px;
+    background: var(--bevel);
+    clip-path: var(--chamfer);
+  }
+
+  .views {
+    display: grid;
+    gap: 4px;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 384 / 160;
+    background: var(--sky);
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
+    image-rendering: pixelated;
+  }
+
+  /* Sits below the action, like the command menu in a turn-based battle. */
+  .menu {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    margin-top: 4px;
+    padding: 0.75rem 1.25rem;
+    background: linear-gradient(160deg, var(--window-top), var(--window-bottom));
+  }
+
+  .menu[hidden] {
+    display: none;
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  button {
+    padding: 0.2rem 0.9rem;
+    border: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    cursor: pointer;
+  }
+
+  button:hover,
+  button:focus-visible {
+    background: var(--text);
+    color: var(--window-bottom);
+    outline: none;
+  }
+
+  /* Fills downward, so that related numbers sit above each other. */
+  .stats {
+    display: grid;
+    flex: 1;
+    grid-template: repeat(2, auto) / repeat(3, 1fr);
+    grid-auto-flow: column;
+    gap: 0.25rem 2rem;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .stats dt {
+    color: var(--muted);
+  }
+
+  /* Equal-width digits stop the numbers jittering as they change. */
+  .stats dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Wider than the text below, but never so wide that the statistics fall off the screen. */
+  @media (min-width: 48rem) {
+    .scene {
+      width: min(72rem, 100vw - 2.5rem, max(46rem, (100svh - 14rem) * 3));
+      margin-left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .views {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    canvas {
+      aspect-ratio: 384 / 256;
+      clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    .menu {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+      padding: 0.5rem 1rem;
+    }
+
+    .controls {
+      flex-direction: row;
+    }
+
+    button {
+      font-size: 0.8rem;
+    }
+
+    .stats {
+      grid-template: none / 1fr 1fr;
+      grid-auto-flow: row;
+      gap: 0 1.25rem;
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+  }
+
+  @media print {
+    .scene {
+      display: none;
+    }
+  }
+</style>

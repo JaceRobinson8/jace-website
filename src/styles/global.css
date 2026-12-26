@@ -1,0 +1,244 @@
+/* Day is a bright, sunny adventure; night is a dark menu screen.
+   `light-dark(day, night)` picks a color to match the current `color-scheme`. */
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#14213d, #f2f5ff);
+  --muted: light-dark(#42557c, #b9c6ee);
+  --line: light-dark(#9db7d6, #5268b4);
+  --accent: light-dark(#1a47a8, #ffd84d);
+  --on-accent: light-dark(#ffffff, #14213d);
+  --marker: light-dark(#d97a00, #ffd84d);
+  --text-shadow: light-dark(#b4cbe6, #02061c);
+  --window-top: light-dark(#fbfdff, #2040a4);
+  --window-bottom: light-dark(#dbe9f5, #080f3c);
+  --bevel: linear-gradient(
+    135deg,
+    light-dark(#5b8be0, #f4f6fa),
+    light-dark(#2450a8, #9298aa) 50%,
+    light-dark(#142c66, #565c70)
+  );
+  --sky: light-dark(#b8e0f0, #385888);
+  --facet-0: light-dark(#a3d3ef, #0e1630);
+  --facet-1: light-dark(#98cbea, #0b1228);
+  --facet-2: light-dark(#8dc2e4, #121b3a);
+  --facet-3: light-dark(#aedaf3, #090f22);
+
+  /* A rectangle with its corners cut off. */
+  --chamfer: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+}
+
+/* Set by the day/night button. Without it, the device's setting applies. */
+@media screen {
+  :root[data-theme='day'] {
+    color-scheme: light;
+  }
+
+  :root[data-theme='night'] {
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding-inline: 1.25rem;
+  background: var(--facet-1);
+  color: var(--text);
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-shadow: 2px 2px 0 var(--text-shadow);
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 2.5rem;
+}
+
+h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: 1.6rem;
+}
+
+h3 {
+  margin: 1.75rem 0 0.25rem;
+  font-size: 1.2rem;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+pre {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+blockquote {
+  margin-inline: 0;
+  padding-left: 1rem;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+
+/* A menu window: a beveled frame around a shaded panel, both with cut corners. */
+.window {
+  position: relative;
+  isolation: isolate;
+  padding: 1.5rem;
+  background: var(--bevel);
+  clip-path: var(--chamfer);
+}
+
+.window::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  background: linear-gradient(160deg, var(--window-top), var(--window-bottom));
+  clip-path: var(--chamfer);
+}
+
+.window + .window {
+  margin-top: 1rem;
+}
+
+.window > :first-child {
+  margin-top: 0;
+}
+
+.window > :last-child {
+  margin-bottom: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--window-bottom);
+  z-index: 1;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+@media (max-width: 36rem) {
+  body {
+    padding-inline: 0.75rem;
+  }
+}
+
+/* Code blocks come with colors for both themes. */
+.astro-code,
+.astro-code span {
+  background-color: light-dark(var(--shiki-light-bg), var(--shiki-dark-bg));
+  color: light-dark(var(--shiki-light), var(--shiki-dark));
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --text: #000;
+    --muted: #444;
+    --line: #ccc;
+    --accent: #000;
+  }
+
+  body {
+    max-width: none;
+    padding: 0;
+    background: none;
+    font-family: system-ui, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-shadow: none;
+  }
+
+  h1 {
+    font-size: 20pt;
+  }
+
+  /* Positioned boxes are written last in a PDF, which scrambles the text order for
+     resume scanners. `static` and `auto` turn that off. */
+  .window {
+    position: static;
+    isolation: auto;
+    padding: 0;
+    background: none;
+    clip-path: none;
+  }
+
+  .window::before {
+    display: none;
+  }
+
+  h2 {
+    margin: 0.9rem 0 0.4rem;
+    font-size: 13pt;
+  }
+
+  h3 {
+    margin-top: 0.6rem;
+    font-size: 10.5pt;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .skip-link {
+    display: none;
+  }
+}

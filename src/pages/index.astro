@@ -1,11 +1,96 @@
 ---
-import Welcome from '../components/Welcome.astro';
+import { Image } from 'astro:assets';
+import headshot from '../assets/headshot.jpeg';
+import Scene from '../components/Scene.astro';
+import { resume } from '../data/resume';
 import Layout from '../layouts/Layout.astro';
-
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+import { withBase } from '../lib/paths';
 ---
 
 <Layout>
-	<Welcome />
+  <Scene />
+  <section class="intro window">
+    <div class="portrait">
+      <Image
+        src={headshot}
+        alt={`Portrait of ${resume.name}`}
+        width={160}
+        height={160}
+        densities={[1, 2]}
+        loading="eager"
+      />
+    </div>
+    <div>
+      <h1>{resume.name}</h1>
+      <p class="headline">{resume.headline}</p>
+      <p>{resume.summary}</p>
+      <a class="action" href={withBase('/resume/')}>
+        Read the full resume
+      </a>
+    </div>
+  </section>
 </Layout>
+
+<style>
+  .intro {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1.5rem;
+    margin-top: 1rem;
+  }
+
+  .portrait {
+    align-self: start;
+    padding: 4px;
+    background: var(--bevel);
+    clip-path: var(--chamfer);
+  }
+
+  .portrait img {
+    display: block;
+    clip-path: var(--chamfer);
+  }
+
+  h1 {
+    margin-bottom: 0.25rem;
+  }
+
+  .headline {
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.2rem;
+    font-weight: 600;
+  }
+
+  .action {
+    display: inline-block;
+    padding: 0.5rem 1.25rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    text-decoration: none;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+
+  .action:hover,
+  .action:focus-visible {
+    background: var(--text);
+    color: var(--window-bottom);
+    outline: none;
+  }
+
+  @media (max-width: 36rem) {
+    .intro {
+      grid-template-columns: 1fr;
+    }
+
+    .portrait {
+      justify-self: start;
+    }
+
+    .portrait img {
+      width: 7rem;
+      height: 7rem;
+    }
+  }
+</style>
