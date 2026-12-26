@@ -64,6 +64,25 @@ export function setPixel(frame: Frame, x: number, y: number, color: Color): void
   frame.pixels[index + 3] = 255;
 }
 
+/** Copy a small frame onto a larger one, with its top left corner at (x, y). */
+export function copyInto(target: Frame, source: Frame, x: number, y: number): void {
+  const rowLength = source.width * 4;
+  for (let row = 0; row < source.height; row++) {
+    const pixels = source.pixels.subarray(row * rowLength, (row + 1) * rowLength);
+    target.pixels.set(pixels, ((y + row) * target.width + x) * 4);
+  }
+}
+
+/** Blend the whole frame toward one color. */
+export function tint(frame: Frame, color: Color, amount: number): void {
+  const { pixels, width } = frame;
+  for (let i = 0; i < width * frame.height; i++) {
+    const at = i * 4;
+    const current: Color = [pixels[at] ?? 0, pixels[at + 1] ?? 0, pixels[at + 2] ?? 0];
+    setPixel(frame, i % width, Math.floor(i / width), mix(current, color, amount));
+  }
+}
+
 function clampByte(value: number): number {
   return Math.max(0, Math.min(255, value));
 }

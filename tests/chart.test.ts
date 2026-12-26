@@ -17,12 +17,12 @@ test('no battles means empty bars', () => {
 });
 
 test.each([
-  [0.1, 0.16],
-  [0.18, 0.2],
-  [0.21, 0.4],
-  [1, 1],
-])('a tallest bar of %d gets an axis up to %d', (share, top) => {
-  expect(axisTop([{ battles: 1, share, exact: 0.05 }])).toBe(top);
+  [1, 4],
+  [5, 8],
+  [19, 20],
+  [610, 800],
+])('a tallest bar of %d gets an axis up to %d', (battles, top) => {
+  expect(axisTop([{ battles, share: 0, exact: 0, expected: 0 }])).toBe(top);
 });
 
 test('labels run from a crushing defeat to a flawless victory', () => {

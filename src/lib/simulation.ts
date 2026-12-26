@@ -1,60 +1,65 @@
-// One visitor's run. A battle plays out on screen while more and more are simulated behind
-// the scenes, and every result is counted in the chart below it.
+// One visitor's run. It starts with a single battle, then doubles the number on screen each
+// round: 1, 2, 4, 8 and so on. Finished battles stay on screen while new ones join them, so
+// there is always exactly one battle on screen for each sample in the chart.
 import {
-  applyOutcome,
   BINS,
   exactResults,
-  FULL_HEALTH,
   isOver,
-  playBattle,
+  playOut,
   resultBin,
-  rollOutcome,
+  type Battle,
   type Health,
   type Outcome,
 } from './battle';
 import { createRandom, createTally, record, type Tally } from './sampling';
 
 export const TICKS_PER_SECOND = 20;
-/** Battles simulated behind the scenes before the run settles. */
-export const MAX_BATTLES = 100_000;
-
 export const EXACT = exactResults();
-const VICTORY_TICKS = 24;
 
-/** The battle on screen. */
+/** The slowest a turn is ever shown. */
+const TICKS_PER_TURN = 8;
+
+/** For each round, the longest its battles may take and the pause afterward, in ticks. */
+const ROUNDS = [
+  { battle: 160, pause: 36 },
+  { battle: 120, pause: 28 },
+  { battle: 100, pause: 22 },
+  { battle: 80, pause: 18 },
+  { battle: 80, pause: 14 },
+  { battle: 60, pause: 10 },
+  { battle: 50, pause: 8 },
+  { battle: 40, pause: 8 },
+  { battle: 30, pause: 8 },
+  { battle: 30, pause: 8 },
+  { battle: 30, pause: 8 },
+  { battle: 30, pause: 8 },
+  { battle: 30, pause: 0 },
+] as const;
+
+export const LAST_ROUND = ROUNDS.length - 1;
+export const MAX_BATTLES = 2 ** LAST_ROUND;
+
+/** One moment of a battle, ready to draw. */
 export interface Showcase {
   health: Health;
   turn: number;
   outcome: Outcome;
-  /** Ticks spent on the current turn, out of `duration`. */
-  elapsed: number;
-  duration: number;
+  /** How far through the turn we are, from 0 to 1. */
+  progress: number;
 }
 
 export interface Simulation {
   seed: number;
   random: () => number;
   tally: Tally;
-  /** Battles simulated behind the scenes so far. */
-  simulated: number;
-  showcase: Showcase;
+  round: number;
+  /** How the battles from earlier rounds ended. */
+  finished: Health[];
+  /** This round's battles. They are worked out in advance, then played back. */
+  live: Battle[];
+  /** Ticks since this round began. */
+  elapsed: number;
   ticks: number;
-}
-
-/** Show the first battle at a readable pace, rush through the middle, then settle down again. */
-function turnDuration(ticks: number): number {
-  const seconds = ticks / TICKS_PER_SECOND;
-  return seconds > 9 && seconds < 25 ? 6 : 12;
-}
-
-function startShowcase(random: () => number, ticks: number): Showcase {
-  return {
-    health: FULL_HEALTH,
-    turn: 0,
-    outcome: rollOutcome(0, random),
-    elapsed: 0,
-    duration: turnDuration(ticks),
-  };
 }
 
 export function createSimulation(seed: number): Simulation {
@@ -63,54 +68,90 @@ export function createSimulation(seed: number): Simulation {
     seed,
     random,
     tally: createTally(BINS),
-    simulated: 0,
-    showcase: startShowcase(random, 0),
+    round: 0,
+    finished: [],
+    live: [playOut(random)],
+    elapsed: 0,
     ticks: 0,
   };
 }
 
-/** How many battles should have been simulated by now: none at first, then a flood. */
-export function battlesDue(ticks: number): number {
-  const seconds = ticks / TICKS_PER_SECOND - 3;
-  if (seconds <= 0) return 0;
-  return Math.min(MAX_BATTLES, Math.floor(3 * seconds + 10 ** (seconds / 4) - 1));
+function longestBattle({ live }: Simulation): number {
+  return live.reduce((longest, { moments }) => Math.max(longest, moments.length), 0);
 }
 
-function advanceShowcase(simulation: Simulation): void {
-  const { showcase, random, tally, ticks } = simulation;
-  showcase.elapsed += 1;
-  if (showcase.elapsed < showcase.duration) return;
-
-  if (isOver(showcase.health)) {
-    simulation.showcase = startShowcase(random, ticks);
-    return;
-  }
-  showcase.health = applyOutcome(showcase.health, showcase.outcome);
-  showcase.elapsed = 0;
-  if (isOver(showcase.health)) {
-    showcase.duration = VICTORY_TICKS;
-    record(tally, resultBin(showcase.health));
-    return;
-  }
-  showcase.turn += 1;
-  showcase.outcome = rollOutcome(showcase.turn, random);
-  showcase.duration = turnDuration(ticks);
+/** Every battle in a round runs at the same speed, set so that the longest fits. */
+function ticksPerTurn(simulation: Simulation): number {
+  const limit = ROUNDS[simulation.round]?.battle ?? 1;
+  return Math.min(TICKS_PER_TURN, limit / longestBattle(simulation));
 }
 
-function simulateUntil(simulation: Simulation, battles: number): void {
-  for (; simulation.simulated < battles; simulation.simulated++) {
-    record(simulation.tally, playBattle(simulation.random));
-  }
+/** How many turns of this round have been played, including part of the current one. */
+export function turnsPlayed(simulation: Simulation): number {
+  return simulation.elapsed / ticksPerTurn(simulation);
+}
+
+export function showcaseAt({ moments, final }: Battle, turns: number): Showcase {
+  const turn = Math.floor(turns);
+  const moment = moments[turn];
+  if (moment) return { ...moment, turn, progress: turns - turn };
+  return showResult(final);
+}
+
+/** The scene after a battle has ended. */
+export function showResult(health: Health): Showcase {
+  return { health, turn: 0, outcome: { chance: 1, target: 'party', change: 0 }, progress: 0 };
+}
+
+function isRoundOver(simulation: Simulation): boolean {
+  const pause = ROUNDS[simulation.round]?.pause ?? 0;
+  const playback = Math.ceil(longestBattle(simulation) * ticksPerTurn(simulation));
+  return simulation.elapsed >= playback + pause;
+}
+
+export function isFinished(simulation: Simulation): boolean {
+  return simulation.round === LAST_ROUND && isRoundOver(simulation);
+}
+
+/** Keep every battle so far, and start as many again. */
+function startNextRound(simulation: Simulation): void {
+  const { finished, live, random } = simulation;
+  for (const { final } of live) finished.push(final);
+  simulation.live = Array.from({ length: finished.length }, () => playOut(random));
+  simulation.round += 1;
+  simulation.elapsed = 0;
 }
 
 /** Move the simulation forward by one tick. */
 export function step(simulation: Simulation): void {
+  if (isFinished(simulation)) return;
   simulation.ticks += 1;
-  advanceShowcase(simulation);
-  simulateUntil(simulation, battlesDue(simulation.ticks));
+  if (isRoundOver(simulation)) {
+    startNextRound(simulation);
+    return;
+  }
+  const before = turnsPlayed(simulation);
+  simulation.elapsed += 1;
+  const after = turnsPlayed(simulation);
+  // Count each battle at the moment it ends on screen.
+  for (const { moments, final } of simulation.live) {
+    if (hasEnded(moments.length, after) && !hasEnded(moments.length, before)) {
+      record(simulation.tally, resultBin(final));
+    }
+  }
 }
 
-/** Skip straight to a settled chart, for visitors who prefer no motion. */
+/** Allows for rounding errors in the division, so that no battle is ever missed. */
+export function hasEnded(length: number, turns: number): boolean {
+  return turns >= length - 1e-6;
+}
+
+/** Skip straight to the end, for visitors who prefer no motion. */
 export function finish(simulation: Simulation): void {
-  simulateUntil(simulation, MAX_BATTLES);
+  while (!isFinished(simulation)) step(simulation);
+}
+
+export function winner(health: Health): 'party' | 'robot' | null {
+  if (!isOver(health)) return null;
+  return health.robot === 0 ? 'party' : 'robot';
 }

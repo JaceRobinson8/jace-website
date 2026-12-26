@@ -1,21 +1,23 @@
-// Draws the battle.
+// Draws one battle, at any size.
 import { FULL_HEALTH, isOver, TURNS, type Actor, type Side } from './battle';
 import { drawLabel, drawRect } from './font';
 import { box, buildTree, MODELS, paint, transform } from './models';
 import {
+  copyInto,
   fillTriangle,
   mix,
   normal,
   project,
   rotateY,
   setPixel,
+  tint,
   type Camera,
   type Color,
   type Face,
   type Frame,
   type Vec3,
 } from './polygons';
-import { TICKS_PER_SECOND, type Showcase, type Simulation } from './simulation';
+import { TICKS_PER_SECOND, winner, type Showcase } from './simulation';
 
 export interface Palette {
   skyTop: Color;
@@ -25,6 +27,9 @@ export interface Palette {
   /** Color of the sunlight or moonlight; full white leaves colors unchanged. */
   light: Color;
   shadow: Color;
+  /** Team colors, matching the bars of the chart. */
+  party: Color;
+  robot: Color;
 }
 
 export const DAY: Palette = {
@@ -34,6 +39,8 @@ export const DAY: Palette = {
   cloudShade: [200, 224, 248],
   light: [255, 252, 240],
   shadow: [132, 128, 168],
+  party: [37, 125, 224],
+  robot: [236, 70, 71],
 };
 
 export const NIGHT: Palette = {
@@ -43,9 +50,23 @@ export const NIGHT: Palette = {
   cloudShade: [72, 80, 144],
   light: [176, 192, 248],
   shadow: [64, 68, 136],
+  party: [51, 140, 237],
+  robot: [235, 98, 99],
 };
 
-const CAMERA: Camera = { position: { x: 0, y: 3.9, z: -9.6 }, pitch: 0.17, focalLength: 350 };
+/** Sizes in pixels are for a frame this big, and scale with the width of others. */
+const FULL_SIZE = { width: 384, height: 160 };
+const FOCAL_LENGTH = 350;
+const CAMERA_POSITION: Vec3 = { x: 0, y: 3.9, z: -9.6 };
+
+function scaleOf(frame: Frame): number {
+  return frame.width / FULL_SIZE.width;
+}
+
+function cameraFor(frame: Frame): Camera {
+  return { position: CAMERA_POSITION, pitch: 0.17, focalLength: FOCAL_LENGTH * scaleOf(frame) };
+}
+
 const LIGHT: Vec3 = { x: 0.22, y: 0.62, z: -0.75 };
 const FOG_START = 22;
 const FOG_END = 70;
@@ -100,18 +121,21 @@ const PUFFS = [
 ] as const;
 
 function drawSky(frame: Frame, palette: Palette, ticks: number): void {
-  const horizonRow = frame.height * 0.48;
+  const scale = scaleOf(frame);
+  const horizonRow = frame.height / 2 - 4 * scale;
   for (let y = 0; y < frame.height; y++) {
     const color = mix(palette.skyTop, palette.horizon, Math.min(1, y / horizonRow));
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, color);
   }
   // Paint every puff's shaded underside before any of the bright tops, so they join up.
-  const drift = ticks * 0.04;
-  for (const [x, y, radius] of PUFFS) {
-    drawPuff(frame, { x: x + drift, y: y + 3, radius }, palette.cloudShade);
-  }
-  for (const [x, y, radius] of PUFFS) {
-    drawPuff(frame, { x: x + drift, y, radius: radius - 1 }, palette.cloud);
+  const puffs = PUFFS.map(([x, y, radius]) => ({
+    x: (x + ticks * 0.04) * scale,
+    y: frame.height / 2 + (y - FULL_SIZE.height / 2) * scale,
+    radius: Math.round(radius * scale),
+  }));
+  for (const puff of puffs) drawPuff(frame, { ...puff, y: puff.y + 3 * scale }, palette.cloudShade);
+  for (const puff of puffs) {
+    drawPuff(frame, { ...puff, radius: puff.radius - 1 }, palette.cloud);
   }
 }
 
@@ -149,8 +173,9 @@ interface View {
 
 /** Draw faces from far to near, so that closer ones cover the ones behind them. */
 function drawFaces({ frame, palette, sway }: View, faces: readonly Face[]): void {
+  const camera = cameraFor(frame);
   const visible = transform(faces, sway).flatMap((face) => {
-    const [a, b, c] = face.points.map((point) => project(point, CAMERA, frame));
+    const [a, b, c] = face.points.map((point) => project(point, camera, frame));
     if (!a || !b || !c) return [];
     return [{ face, corners: [a, b, c] as const, depth: (a.depth + b.depth + c.depth) / 3 }];
   });
@@ -269,11 +294,6 @@ function buildShadow(actor: Actor): Face[] {
   }));
 }
 
-/** How far through the current turn we are, from 0 to 1. The hit lands halfway. */
-function progress({ elapsed, duration }: Showcase): number {
-  return elapsed / duration;
-}
-
 function currentActor({ turn }: Showcase): Actor | undefined {
   return TURNS[turn % TURNS.length]?.actor;
 }
@@ -282,7 +302,7 @@ function currentActor({ turn }: Showcase): Actor | undefined {
 function isHit(side: Side, showcase: Showcase): boolean {
   const { health, outcome } = showcase;
   if (isOver(health) || outcome.target !== side || outcome.change === 0) return false;
-  return Math.abs(progress(showcase) - 0.6) < 0.12;
+  return Math.abs(showcase.progress - 0.6) < 0.12;
 }
 
 interface Pose {
@@ -306,7 +326,7 @@ function poseAfterBattle(side: Side, { health }: Showcase, time: number): Pose {
 function poseInBattle(actor: Actor, showcase: Showcase, time: number): Pose {
   const hit = isHit(PLACEMENTS[actor].side, showcase);
   const isActing = currentActor(showcase) === actor;
-  const lunge = Math.sin(Math.min(1, progress(showcase) * 1.6) * Math.PI) * 0.55;
+  const lunge = Math.sin(Math.min(1, showcase.progress * 1.6) * Math.PI) * 0.55;
   const flash = showcase.outcome.change > 0 ? HEAL : WHITE;
   return {
     forward: (isActing ? lunge : 0) - (hit ? 0.18 : 0),
@@ -345,7 +365,7 @@ const SHOTS = {
 function buildShot(showcase: Showcase): Face[] {
   const { outcome, health } = showcase;
   const actor = currentActor(showcase);
-  const travel = progress(showcase) * 2;
+  const travel = showcase.progress * 2;
   if (!actor || actor === 'blade' || travel > 1.1) return [];
   if (outcome.change > 0 || isOver(health)) return [];
 
@@ -366,42 +386,72 @@ function buildShot(showcase: Showcase): Face[] {
 /** Where a point above an actor's head lands on screen. */
 function above(view: View, actor: Actor, lift: number) {
   const { x, z, height } = PLACEMENTS[actor];
-  return project(view.sway({ x, y: STAGE_TOP + height + lift, z }), CAMERA, view.frame);
+  return project(
+    view.sway({ x, y: STAGE_TOP + height + lift, z }),
+    cameraFor(view.frame),
+    view.frame,
+  );
 }
 
 function drawHealthBar(view: View, side: Side, health: number): void {
+  if (health === 0) return;
   const spot = above(view, side === 'robot' ? 'robot' : 'cannon', side === 'robot' ? 0.1 : 0.35);
   if (!spot) return;
-  const width = 48;
-  const x = spot.x - width / 2;
+  const scale = scaleOf(view.frame);
+  const width = Math.round(48 * scale);
+  const height = Math.max(1, Math.round(4 * scale));
+  const x = spot.x - Math.round(width / 2);
   const portion = health / FULL_HEALTH[side];
-  const color: Color = portion > 0.3 ? [88, 224, 104] : [255, 176, 40];
-  drawRect(view.frame, { x: x - 1, y: spot.y - 1, width: width + 2, height: 5 }, [16, 16, 40]);
-  drawRect(view.frame, { x, y: spot.y, width: Math.round(width * portion), height: 3 }, color);
+  const outline = { x: x - 1, y: spot.y - 1, width: width + 2, height: height + 2 };
+  drawRect(view.frame, outline, [16, 16, 40]);
+  const fill = { x, y: spot.y, width: Math.round(width * portion), height };
+  drawRect(view.frame, fill, view.palette[side]);
 }
 
-function drawDamage(view: View, showcase: Showcase): void {
-  const { outcome, health } = showcase;
-  const rise = progress(showcase) - 0.5;
-  if (isOver(health) || rise < 0) return;
+function drawDamage(view: View, { outcome, health, progress }: Showcase): void {
+  const rise = progress - 0.5;
+  const scale = Math.round(2 * scaleOf(view.frame));
+  // There is no room for numbers in the smaller scenes.
+  if (isOver(health) || rise < 0 || scale < 1 || view.frame.width < 192) return;
   const spot = above(view, outcome.target === 'robot' ? 'robot' : 'cannon', -0.75 + rise * 0.7);
   if (!spot) return;
   const text = outcome.change === 0 ? 'MISS' : String(Math.abs(outcome.change) * DAMAGE_SCALE);
-  drawLabel(view.frame, { text, x: spot.x, y: spot.y, color: outcome.change > 0 ? HEAL : WHITE });
+  const color = outcome.change > 0 ? HEAL : WHITE;
+  drawLabel(view.frame, { text, x: spot.x, y: spot.y, color, scale });
 }
 
-export function drawScene(frame: Frame, simulation: Simulation, palette: Palette): void {
-  const { showcase, ticks } = simulation;
-  const angle = Math.sin((ticks / TICKS_PER_SECOND) * 0.35) * 0.07;
-  const view: View = { frame, palette, sway: rotateY(angle) };
-
-  // Each layer is in front of the one before it.
-  drawSky(frame, palette, ticks);
+/** Everything behind the fighters. Each layer is in front of the one before it. */
+function drawBackdrop(view: View, ticks: number): void {
+  drawSky(view.frame, view.palette, ticks);
   drawFaces(view, GROUND);
   drawFaces(view, CLIFFS);
   for (const tree of TREES) drawFaces(view, tree);
   drawFaces(view, STAGE_WALLS);
   drawFaces(view, STAGE_FLOOR);
+}
+
+/** A backdrop with a still camera, for sharing between many small scenes. */
+export function createBackdrop(frame: Frame, palette: Palette): Frame {
+  drawBackdrop({ frame, palette, sway: (point) => point }, 0);
+  return frame;
+}
+
+/** Draw a battle. Without a ready-made backdrop, the camera sways and the clouds drift. */
+export function drawScene(
+  frame: Frame,
+  { showcase, ticks }: { showcase: Showcase; ticks: number },
+  palette: Palette,
+  backdrop: Frame | null = null,
+): void {
+  const angle = backdrop ? 0 : Math.sin((ticks / TICKS_PER_SECOND) * 0.35) * 0.07;
+  const view: View = { frame, palette, sway: rotateY(angle) };
+  if (backdrop) copyInto(frame, backdrop, 0, 0);
+  else drawBackdrop(view, ticks);
+
+  // Bathe the scene in the winner's color, leaving the fighters as they are.
+  const side = winner(showcase.health);
+  if (side) tint(frame, palette[side], 0.7);
+
   for (const actor of DRAW_ORDER) drawFaces(view, buildShadow(actor));
   for (const actor of DRAW_ORDER) drawFaces(view, buildActor(actor, showcase, ticks));
   drawFaces(view, buildShot(showcase));

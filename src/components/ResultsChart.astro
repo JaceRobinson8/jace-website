@@ -1,6 +1,6 @@
 ---
-// How the simulated battles ended. Bars show the simulation so far, and the dark markers show
-// the exact chances that it converges on. src/lib/chartView.ts keeps it up to date.
+// How the simulated battles ended. Bars count the battles so far, and the dark markers show
+// how many the exact chances predict. src/lib/chartView.ts keeps it up to date.
 import { buildBars, describeBin, formatPercent, GRID_LINES, winnerOf } from '../lib/chart';
 import { createTally } from '../lib/sampling';
 import { EXACT } from '../lib/simulation';
@@ -16,10 +16,10 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     <ul class="legend">
       <li class="robot">Robot wins</li>
       <li class="party">Party wins</li>
-      <li class="exact">Exact chance</li>
+      <li class="expected">Expected</li>
     </ul>
   </div>
-  <p class="axis-title">Share of battles</p>
+  <p class="axis-title">Number of battles</p>
   <div class="plot">
     {gridLines.map((position) => (
       <div class="grid-line" style={`--position: ${position}`}>
@@ -135,7 +135,7 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     background: var(--robot);
   }
 
-  .legend .exact::before {
+  .legend .expected::before {
     width: 1rem;
     height: 2px;
     background: var(--text);
@@ -196,7 +196,7 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
   .bar {
     position: absolute;
     inset: auto 1px 0;
-    height: calc(var(--share, 0) * 100%);
+    height: calc(var(--height, 0) * 100%);
     border-radius: 4px 4px 0 0;
     background: var(--party);
     transition: height 0.15s linear;
@@ -204,6 +204,12 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
 
   .robot .bar {
     background: var(--robot);
+  }
+
+  /* Thin gaps split the bar into one block per battle. */
+  .blocks .bar {
+    --block: calc(100% / var(--battles));
+    mask-image: repeating-linear-gradient(to top, transparent 0 2px, #000 2px var(--block));
   }
 
   .column:hover .bar,
@@ -218,7 +224,7 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
   /* A thin outline in the background color keeps it visible across a bar. */
   .marker {
     position: absolute;
-    inset: auto 1px calc(var(--exact, 0) * 100% - 1px);
+    inset: auto 1px calc(var(--expected, 0) * 100% - 1px);
     height: 2px;
     background: var(--text);
     box-shadow: 0 0 0 1px var(--surface);

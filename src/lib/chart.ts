@@ -5,8 +5,11 @@ import type { Distribution, Tally } from './sampling';
 /** Horizontal lines on the chart, including the one at zero. */
 export const GRID_LINES = 5;
 
-/** Heights the vertical axis can have. Each divides into round numbers at the grid lines. */
-const AXIS_TOPS = [0.16, 0.2, 0.4, 1] as const;
+/** Heights the vertical axis can have. Each divides into whole numbers at the grid lines. */
+const AXIS_TOPS = [4, 8, 20, 40, 80, 200, 400, 800] as const;
+
+/** Up to this height, bars are drawn as a stack of separate blocks, one per battle. */
+export const MAX_BLOCKS = 20;
 
 export interface Bar {
   battles: number;
@@ -14,19 +17,22 @@ export interface Bar {
   share: number;
   /** The true chance of ending this way. */
   exact: number;
+  /** How many battles the true chance predicts out of those simulated so far. */
+  expected: number;
 }
 
 export function buildBars({ counts, total }: Tally, { weights, sum }: Distribution): Bar[] {
   return weights.map((weight, bin) => {
     const battles = counts[bin] ?? 0;
-    return { battles, share: battles / Math.max(1, total), exact: weight / sum };
+    const exact = weight / sum;
+    return { battles, share: battles / Math.max(1, total), exact, expected: exact * total };
   });
 }
 
 /** The shortest axis that fits every bar. */
 export function axisTop(bars: readonly Bar[]): number {
-  const tallest = Math.max(...bars.map(({ share, exact }) => Math.max(share, exact)));
-  return AXIS_TOPS.find((top) => top >= tallest) ?? 1;
+  const tallest = Math.max(...bars.map(({ battles, expected }) => Math.max(battles, expected)));
+  return AXIS_TOPS.find((top) => top >= tallest) ?? tallest;
 }
 
 export function winnerOf(bin: number): Side {

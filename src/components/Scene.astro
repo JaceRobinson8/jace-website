@@ -1,16 +1,17 @@
 ---
 // A live Monte Carlo simulation: how often does the party beat the robot? Each visitor gets
 // their own random seed, but every run converges on the same answer.
-// See src/lib/battle.ts for the rules and src/lib/scene.ts for the drawing.
+// See src/lib/battle.ts for the rules, src/lib/simulation.ts for the pace, and src/lib/arena.ts
+// for the drawing.
 import ResultsChart from './ResultsChart.astro';
 ---
 
 <div class="scene">
   <canvas
     width="384"
-    height="158"
+    height="160"
     role="img"
-    aria-label="Three low-poly heroes battling a giant robot"
+    aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
   ></canvas>
   <div class="menu" hidden>
     <div class="controls">
@@ -56,8 +57,9 @@ import ResultsChart from './ResultsChart.astro';
   import { estimateWinChance } from '../lib/battle';
   import { formatPercent } from '../lib/chart';
   import { createChart } from '../lib/chartView';
-  import { DAY, drawScene, NIGHT } from '../lib/scene';
-  import { createSimulation, finish, step, TICKS_PER_SECOND } from '../lib/simulation';
+  import { createArena } from '../lib/arena';
+  import { DAY, NIGHT } from '../lib/scene';
+  import { createSimulation, finish, isFinished, step, TICKS_PER_SECOND } from '../lib/simulation';
   import { resolveTheme } from '../lib/theme';
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -74,6 +76,7 @@ import ResultsChart from './ResultsChart.astro';
     if (!context) return;
 
     const frame = createFrame(canvas.width, canvas.height);
+    const drawArena = createArena(frame);
     const image = new ImageData(frame.pixels, frame.width, frame.height);
     const playButton = scene.querySelector('[data-action="play"]');
     let simulation = newSimulation();
@@ -88,7 +91,7 @@ import ResultsChart from './ResultsChart.astro';
     const drawChart = chart && createChart(chart);
     const draw = () => {
       const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
-      drawScene(frame, simulation, theme === 'night' ? NIGHT : DAY);
+      drawArena(simulation, theme === 'night' ? NIGHT : DAY);
       context.putImageData(image, 0, 0);
       drawChart?.(simulation.tally);
       const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
@@ -101,10 +104,17 @@ import ResultsChart from './ResultsChart.astro';
     };
     const setPlaying = (value: boolean) => {
       playing = value;
-      if (playButton) playButton.textContent = playing ? 'Pause' : 'Play';
+      const label = isFinished(simulation) ? 'Replay' : playing ? 'Pause' : 'Play';
+      if (playButton) playButton.textContent = label;
     };
 
     playButton?.addEventListener('click', () => {
+      if (isFinished(simulation)) {
+        simulation = createSimulation(simulation.seed);
+        setPlaying(true);
+        draw();
+        return;
+      }
       setPlaying(!playing);
     });
     scene.querySelector('[data-action="reseed"]')?.addEventListener('click', () => {
@@ -125,6 +135,7 @@ import ResultsChart from './ResultsChart.astro';
     setInterval(() => {
       if (!playing || !onScreen || document.hidden) return;
       step(simulation);
+      if (isFinished(simulation)) setPlaying(false);
       draw();
     }, 1000 / TICKS_PER_SECOND);
 

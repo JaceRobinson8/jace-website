@@ -47,7 +47,7 @@ This repo is public, so keep the original CV and private contact details out of 
 The style is modeled on PlayStation 1 games. Day is a bright theme and night is a blue menu theme. Visitors start with whichever matches their device, and the button in the top menu switches and remembers their choice.
 
 - **Colors and window frames:** the variables at the top of `src/styles/global.css`.
-- **Home page battle:** `src/lib/battle.ts` holds the rules; edit the `TURNS` table or `FULL_HEALTH` to rebalance the fight. `src/lib/simulation.ts` sets the pace, `src/components/ResultsChart.astro` is the chart of results, `src/lib/models.ts` holds the low-poly characters, `src/lib/scene.ts` the camera, colors and animation, and `src/lib/polygons.ts` draws the triangles.
+- **Home page battle:** `src/lib/battle.ts` holds the rules; edit the `TURNS` table or `FULL_HEALTH` to rebalance the fight. `src/lib/simulation.ts` sets the pace (edit `ROUNDS`), `src/lib/arena.ts` splits the screen into one tile per battle, `src/components/ResultsChart.astro` is the chart of results, `src/lib/models.ts` holds the low-poly characters, `src/lib/scene.ts` the camera, colors and animation, and `src/lib/polygons.ts` draws the triangles.
 - **Panels:** add `class="window"` to any element to give it the beveled frame.
 
 ## Where things are

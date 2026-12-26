@@ -90,13 +90,32 @@ export function resultBin({ party, robot }: Health): number {
     : BINS_PER_SIDE + portion(party, FULL_HEALTH.party);
 }
 
+/** One turn: the health beforehand, and what happens next. */
+export interface Moment {
+  health: Health;
+  outcome: Outcome;
+}
+
+/** A complete recording of a battle. */
+export interface Battle {
+  moments: Moment[];
+  final: Health;
+}
+
+export function playOut(random: () => number): Battle {
+  const moments: Moment[] = [];
+  let health = FULL_HEALTH;
+  while (!isOver(health)) {
+    const outcome = rollOutcome(moments.length, random);
+    moments.push({ health, outcome });
+    health = applyOutcome(health, outcome);
+  }
+  return { moments, final: health };
+}
+
 /** Play one battle to the end and return its bar. */
 export function playBattle(random: () => number): number {
-  let health = FULL_HEALTH;
-  for (let turn = 0; !isOver(health); turn++) {
-    health = applyOutcome(health, rollOutcome(turn, random));
-  }
-  return resultBin(health);
+  return resultBin(playOut(random).final);
 }
 
 interface Situation {

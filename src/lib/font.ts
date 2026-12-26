@@ -1,4 +1,4 @@
-// Chunky 3×5 pixel lettering for the damage numbers.
+// Chunky 3×5 pixel lettering for damage numbers and results.
 import { setPixel, type Color, type Frame } from './polygons';
 
 const GLYPHS: Record<string, readonly string[]> = {
@@ -12,13 +12,20 @@ const GLYPHS: Record<string, readonly string[]> = {
   '7': ['###', '  #', '  #', ' # ', ' # '],
   '8': ['###', '# #', '###', '# #', '###'],
   '9': ['###', '# #', '###', '  #', '###'],
+  A: ['###', '# #', '###', '# #', '# #'],
+  B: ['## ', '# #', '## ', '# #', '## '],
+  N: ['## ', '# #', '# #', '# #', '# #'],
+  O: ['###', '# #', '# #', '# #', '###'],
+  P: ['###', '# #', '###', '#  ', '#  '],
+  R: ['## ', '# #', '## ', '# #', '# #'],
+  T: ['###', ' # ', ' # ', ' # ', ' # '],
+  W: ['# #', '# #', '###', '###', '# #'],
+  Y: ['# #', '# #', ' # ', ' # ', ' # '],
   M: ['# #', '###', '###', '# #', '# #'],
   I: ['###', ' # ', ' # ', ' # ', '###'],
   S: ['###', '#  ', '###', '  #', '###'],
 };
 
-const SCALE = 2;
-const ADVANCE = 4 * SCALE;
 const OUTLINE: Color = [16, 16, 40];
 
 export interface Label {
@@ -27,6 +34,8 @@ export interface Label {
   x: number;
   y: number;
   color: Color;
+  /** Size of each dot, in pixels. */
+  scale: number;
 }
 
 export function drawRect(
@@ -41,20 +50,20 @@ export function drawRect(
   }
 }
 
-export function drawLabel(frame: Frame, { text, x, y, color }: Label): void {
-  const left = Math.round(x - (text.length * ADVANCE - SCALE) / 2);
+export function drawLabel(frame: Frame, { text, x, y, color, scale }: Label): void {
+  const left = Math.round(x - (text.length * 4 * scale - scale) / 2);
   const dots = [...text].flatMap((letter, index) =>
     (GLYPHS[letter] ?? []).flatMap((line, row) =>
       [...line].flatMap((mark, column) =>
         mark === '#'
-          ? [{ x: left + index * ADVANCE + column * SCALE, y: Math.round(y) + row * SCALE }]
+          ? [{ x: left + index * 4 * scale + column * scale, y: Math.round(y) + row * scale }]
           : [],
       ),
     ),
   );
   // Draw all of the outline first, so that it never covers a neighboring letter.
   for (const dot of dots) {
-    drawRect(frame, { x: dot.x - 1, y: dot.y - 1, width: SCALE + 2, height: SCALE + 2 }, OUTLINE);
+    drawRect(frame, { x: dot.x - 1, y: dot.y - 1, width: scale + 2, height: scale + 2 }, OUTLINE);
   }
-  for (const dot of dots) drawRect(frame, { ...dot, width: SCALE, height: SCALE }, color);
+  for (const dot of dots) drawRect(frame, { ...dot, width: scale, height: scale }, color);
 }

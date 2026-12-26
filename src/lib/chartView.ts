@@ -1,5 +1,13 @@
 // Connects the chart's numbers to the page. The elements are in src/components/ResultsChart.astro.
-import { axisTop, buildBars, describeBin, formatPercent, GRID_LINES, type Bar } from './chart';
+import {
+  axisTop,
+  buildBars,
+  describeBin,
+  formatPercent,
+  GRID_LINES,
+  MAX_BLOCKS,
+  type Bar,
+} from './chart';
 import type { Tally } from './sampling';
 import { EXACT } from './simulation';
 
@@ -8,14 +16,27 @@ function setText(root: ParentNode, selector: string, text: string): void {
   if (element) element.textContent = text;
 }
 
-/** The same numbers that the table shows, in one line. */
-function details({ exact, battles }: Bar): string {
-  return `Exact ${formatPercent(exact)} · ${battles.toLocaleString('en-US')} battles`;
+/** Battles, up to which each new one makes its bar flash. */
+const FLASH_LIMIT = 16;
+
+function countBattles(battles: number): string {
+  return `${battles.toLocaleString('en-US')} ${battles === 1 ? 'battle' : 'battles'}`;
+}
+
+function details({ share, exact }: Bar): string {
+  return `${formatPercent(share)} of battles · exact chance ${formatPercent(exact)}`;
+}
+
+/** Point out where the latest battle landed. */
+function flash(column: HTMLElement): void {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const frames = [{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }];
+  column.querySelector('.bar')?.animate(frames, 900);
 }
 
 function drawAxis(chart: HTMLElement, top: number): void {
   chart.querySelectorAll('[data-grid]').forEach((label, line) => {
-    label.textContent = formatPercent((top * line) / (GRID_LINES - 1), 0);
+    label.textContent = ((top * line) / (GRID_LINES - 1)).toLocaleString('en-US');
   });
 }
 
@@ -23,9 +44,11 @@ function drawColumns(columns: readonly HTMLElement[], bars: readonly Bar[], top:
   columns.forEach((column, bin) => {
     const bar = bars[bin];
     if (!bar) return;
-    column.style.setProperty('--share', String(bar.share / top));
-    column.style.setProperty('--exact', String(bar.exact / top));
-    column.ariaLabel = `${describeBin(bin)}: ${formatPercent(bar.share)}. ${details(bar)}`;
+    column.style.setProperty('--battles', String(Math.max(1, bar.battles)));
+    column.classList.toggle('blocks', top <= MAX_BLOCKS);
+    column.style.setProperty('--height', String(bar.battles / top));
+    column.style.setProperty('--expected', String(bar.expected / top));
+    column.ariaLabel = `${describeBin(bin)}: ${countBattles(bar.battles)}. ${details(bar)}`;
   });
 }
 
@@ -42,7 +65,7 @@ function drawTooltip(tooltip: HTMLElement, bin: number, bar: Bar | undefined): v
   tooltip.hidden = !bar;
   if (!bar) return;
   tooltip.style.setProperty('--bin', String(bin));
-  setText(tooltip, 'strong', formatPercent(bar.share));
+  setText(tooltip, 'strong', countBattles(bar.battles));
   setText(tooltip, '[data-tip="result"]', describeBin(bin));
   setText(tooltip, '[data-tip="details"]', details(bar));
 }
@@ -91,7 +114,13 @@ export function createChart(chart: HTMLElement): (tally: Tally) => void {
   });
 
   return (tally) => {
+    const previous = bars;
     bars = buildBars(tally, EXACT);
+    if (tally.total <= FLASH_LIMIT) {
+      columns.forEach((column, bin) => {
+        if ((bars[bin]?.battles ?? 0) > (previous[bin]?.battles ?? 0)) flash(column);
+      });
+    }
     const top = axisTop(bars);
     drawAxis(chart, top);
     drawColumns(columns, bars, top);
