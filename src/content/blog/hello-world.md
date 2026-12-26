@@ -3,6 +3,7 @@ title: 'Hello, world'
 description: 'A placeholder post showing what a blog entry looks like.'
 pubDate: 2026-12-26
 tags: ['placeholder']
+draft: true
 ---
 
 This is a placeholder. Replace or delete `src/content/blog/hello-world.md` once you have a real post.

@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
+    "check": "astro sync && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
     "prepare": "husky"
   },
   "dependencies": {
