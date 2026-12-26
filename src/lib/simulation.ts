@@ -1,26 +1,44 @@
-// One visitor's run: blocks fall one by one, then faster and faster, until the pile
-// of random samples has taken the shape of a hidden island.
+// One visitor's run. A battle plays out on screen while more and more are simulated behind
+// the scenes, and every result drops a block onto the bar chart.
 import {
-  createDistribution,
-  createRandom,
-  createTally,
-  record,
-  sampleCell,
-  type Tally,
-} from './sampling';
+  applyOutcome,
+  BINS,
+  exactResults,
+  FULL_HEALTH,
+  isOver,
+  playBattle,
+  resultBin,
+  rollOutcome,
+  type Health,
+  type Outcome,
+} from './battle';
+import { createRandom, createTally, record, type Tally } from './sampling';
 
-export const GRID = 26;
-export const CELL_SIZE = 0.32;
 export const TICKS_PER_SECOND = 20;
-export const MAX_SAMPLES = 1_000_000;
+/** Battles simulated behind the scenes before the run settles. */
+export const MAX_BATTLES = 100_000;
 
-const BLOCK_HEIGHT = 0.24;
-const DROP_HEIGHT = 5;
-const DROP_PER_TICK = 0.3;
-const MAX_FALLING = 24;
+export const EXACT = exactResults();
+/** Height of the tallest bar once the chart has settled. */
+const CHART_HEIGHT = 1.3;
+const BLOCK_HEIGHT = 0.17;
+const DROP_HEIGHT = 2.4;
+const DROP_PER_TICK = 0.13;
+const MAX_FALLING = 10;
+const VICTORY_TICKS = 24;
+
+/** The battle on screen. */
+export interface Showcase {
+  health: Health;
+  turn: number;
+  outcome: Outcome;
+  /** Ticks spent on the current turn, out of `duration`. */
+  elapsed: number;
+  duration: number;
+}
 
 export interface FallingBlock {
-  cell: number;
+  bin: number;
   y: number;
 }
 
@@ -29,48 +47,76 @@ export interface Simulation {
   random: () => number;
   tally: Tally;
   falling: FallingBlock[];
+  /** Battles simulated behind the scenes so far. */
+  simulated: number;
+  showcase: Showcase;
   ticks: number;
 }
 
-/** The hidden shape. Every run is sampled from it, so every run ends up looking like it. */
-function islandHeight(x: number, z: number): number {
-  const shore = 1 - Math.hypot(x * 0.95, z * 1.1) / (3.7 + 0.35 * Math.sin(Math.atan2(z, x) * 3));
-  if (shore <= 0) return 0;
-  const peak = 2.5 * Math.exp(-((x + 0.6) ** 2 + (z - 0.4) ** 2) / 1.2);
-  const hill = 1 * Math.exp(-((x - 1.5) ** 2 + (z + 0.4) ** 2) / 0.8);
-  return 0.12 + shore * 0.9 + peak + hill;
+/** Show the first battle at a readable pace, rush through the middle, then settle down again. */
+function turnDuration(ticks: number): number {
+  const seconds = ticks / TICKS_PER_SECOND;
+  return seconds > 9 && seconds < 25 ? 6 : 12;
 }
 
-export const ISLAND = createDistribution(
-  Array.from({ length: GRID * GRID }, (_, cell) => {
-    const x = ((cell % GRID) + 0.5 - GRID / 2) * CELL_SIZE;
-    const z = (Math.floor(cell / GRID) + 0.5 - GRID / 2) * CELL_SIZE;
-    return islandHeight(x, z);
-  }),
-);
+function startShowcase(random: () => number, ticks: number): Showcase {
+  return {
+    health: FULL_HEALTH,
+    turn: 0,
+    outcome: rollOutcome(0, random),
+    elapsed: 0,
+    duration: turnDuration(ticks),
+  };
+}
 
 export function createSimulation(seed: number): Simulation {
+  const random = createRandom(seed);
   return {
     seed,
-    random: createRandom(seed),
-    tally: createTally(GRID * GRID),
+    random,
+    tally: createTally(BINS),
     falling: [],
+    simulated: 0,
+    showcase: startShowcase(random, 0),
     ticks: 0,
   };
 }
 
-/** How many samples should have been released by now: a trickle that turns into a flood. */
-export function samplesDue(ticks: number): number {
-  const seconds = ticks / TICKS_PER_SECOND;
-  return Math.min(MAX_SAMPLES, Math.floor(8 * seconds + 10 ** (seconds / 4)));
+/** How many battles should have been simulated by now: none at first, then a flood. */
+export function battlesDue(ticks: number): number {
+  const seconds = ticks / TICKS_PER_SECOND - 3;
+  if (seconds <= 0) return 0;
+  return Math.min(MAX_BATTLES, Math.floor(3 * seconds + 10 ** (seconds / 4) - 1));
 }
 
 /**
- * Height of a column. Blocks start at full size. Once the pile is big enough they shrink
- * as more arrive, so that the total volume always matches the hidden island's.
+ * Height of a bar. Blocks start at full size. Once the chart is big enough they shrink as
+ * more arrive, so that it settles at a fixed height.
  */
-export function columnHeight({ counts, total }: Tally, cell: number): number {
-  return (counts[cell] ?? 0) * Math.min(BLOCK_HEIGHT, ISLAND.sum / Math.max(1, total));
+export function barHeight({ counts, total }: Tally, bin: number): number {
+  const settled = CHART_HEIGHT / Math.max(...EXACT.weights) / Math.max(1, total);
+  return (counts[bin] ?? 0) * Math.min(BLOCK_HEIGHT, settled);
+}
+
+function advanceShowcase(simulation: Simulation): void {
+  const { showcase, random, ticks } = simulation;
+  showcase.elapsed += 1;
+  if (showcase.elapsed < showcase.duration) return;
+
+  if (isOver(showcase.health)) {
+    simulation.showcase = startShowcase(random, ticks);
+    return;
+  }
+  showcase.health = applyOutcome(showcase.health, showcase.outcome);
+  showcase.elapsed = 0;
+  if (isOver(showcase.health)) {
+    showcase.duration = VICTORY_TICKS;
+    simulation.falling.push({ bin: resultBin(showcase.health), y: DROP_HEIGHT });
+    return;
+  }
+  showcase.turn += 1;
+  showcase.outcome = rollOutcome(showcase.turn, random);
+  showcase.duration = turnDuration(ticks);
 }
 
 /** Move the simulation forward by one tick. */
@@ -80,24 +126,23 @@ export function step(simulation: Simulation): void {
 
   simulation.falling = simulation.falling.filter((block) => {
     block.y -= DROP_PER_TICK;
-    if (block.y > columnHeight(tally, block.cell)) return true;
-    record(tally, block.cell);
+    if (block.y > barHeight(tally, block.bin)) return true;
+    record(tally, block.bin);
     return false;
   });
+  advanceShowcase(simulation);
 
-  const released = tally.total + simulation.falling.length;
-  for (let i = released; i < samplesDue(simulation.ticks); i++) {
-    const cell = sampleCell(ISLAND, random);
-    // There are soon far too many samples to show each one falling.
-    if (simulation.falling.length < MAX_FALLING) simulation.falling.push({ cell, y: DROP_HEIGHT });
-    else record(tally, cell);
+  for (; simulation.simulated < battlesDue(simulation.ticks); simulation.simulated++) {
+    const bin = playBattle(random);
+    // There are soon far too many battles to show a block falling for each one.
+    if (simulation.falling.length < MAX_FALLING) simulation.falling.push({ bin, y: DROP_HEIGHT });
+    else record(tally, bin);
   }
 }
 
-/** Skip straight to the end, for visitors who prefer no motion. */
+/** Skip straight to a settled chart, for visitors who prefer no motion. */
 export function finish(simulation: Simulation): void {
-  while (simulation.tally.total < MAX_SAMPLES) {
-    record(simulation.tally, sampleCell(ISLAND, simulation.random));
+  for (; simulation.simulated < MAX_BATTLES; simulation.simulated++) {
+    record(simulation.tally, playBattle(simulation.random));
   }
-  simulation.falling = [];
 }

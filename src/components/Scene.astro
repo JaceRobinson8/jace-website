@@ -1,44 +1,59 @@
 ---
-// A live Monte Carlo simulation. Each visitor gets their own random seed, but every run
-// converges on the same hidden island. See src/lib/simulation.ts and src/lib/scene.ts.
+// A live Monte Carlo simulation: how often does the party beat the robot? Each visitor gets
+// their own random seed, but every run converges on the same answer.
+// See src/lib/battle.ts for the rules and src/lib/scene.ts for the drawing.
 ---
 
 <div class="scene">
   <canvas
     width="320"
-    height="150"
+    height="176"
     role="img"
-    aria-label="Random samples stacking up as blocks until they form a low-poly mountain island"
+    aria-label="Three low-poly heroes battling a giant robot, with a bar chart of simulated battles: red bars for robot wins and blue bars for party wins"
   ></canvas>
-  <div class="controls" hidden>
-    <button type="button" data-action="play">
-      Pause
-    </button>
-    <button type="button" data-action="reseed">
-      New seed
-    </button>
+  <div class="menu" hidden>
+    <div class="controls">
+      <button type="button" data-action="play">
+        Pause
+      </button>
+      <button type="button" data-action="reseed">
+        New seed
+      </button>
+    </div>
+    <dl class="stats">
+      <div>
+        <dt class="party">Party wins</dt>
+        <dd data-stat="wins"></dd>
+      </div>
+      <div>
+        <dt class="robot">Robot wins</dt>
+        <dd data-stat="losses"></dd>
+      </div>
+      <div>
+        <dt>Win chance</dt>
+        <dd data-stat="chance"></dd>
+      </div>
+      <div>
+        <dt title="95% confidence interval">Margin</dt>
+        <dd data-stat="margin"></dd>
+      </div>
+      <div>
+        <dt>Battles</dt>
+        <dd data-stat="battles"></dd>
+      </div>
+      <div>
+        <dt>Seed</dt>
+        <dd data-stat="seed"></dd>
+      </div>
+    </dl>
   </div>
-  <dl class="stats" hidden>
-    <div>
-      <dt>Seed</dt>
-      <dd data-stat="seed"></dd>
-    </div>
-    <div>
-      <dt>Samples</dt>
-      <dd data-stat="samples"></dd>
-    </div>
-    <div>
-      <dt title="Total variation distance from the true shape">Error</dt>
-      <dd data-stat="error"></dd>
-    </div>
-  </dl>
 </div>
 
 <script>
   import { createFrame } from '../lib/polygons';
-  import { samplingError } from '../lib/sampling';
+  import { estimateWinChance } from '../lib/battle';
   import { DAY, drawScene, NIGHT } from '../lib/scene';
-  import { createSimulation, finish, ISLAND, step, TICKS_PER_SECOND } from '../lib/simulation';
+  import { createSimulation, finish, step, TICKS_PER_SECOND } from '../lib/simulation';
   import { resolveTheme } from '../lib/theme';
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,9 +84,14 @@
       const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
       drawScene(frame, simulation, theme === 'night' ? NIGHT : DAY);
       context.putImageData(image, 0, 0);
+      const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
+      const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+      show('wins', wins.toLocaleString('en-US'));
+      show('losses', losses.toLocaleString('en-US'));
+      show('chance', wins + losses > 0 ? percent(chance) : '?');
+      show('margin', `±${percent(margin)}`);
+      show('battles', (wins + losses).toLocaleString('en-US'));
       show('seed', String(simulation.seed).padStart(6, '0'));
-      show('samples', simulation.tally.total.toLocaleString('en-US'));
-      show('error', `${(samplingError(ISLAND, simulation.tally) * 100).toFixed(1)}%`);
     };
     const setPlaying = (value: boolean) => {
       playing = value;
@@ -104,9 +124,7 @@
 
     setPlaying(playing);
     draw();
-    scene.querySelectorAll<HTMLElement>('[hidden]').forEach((element) => {
-      element.hidden = false;
-    });
+    scene.querySelector('.menu')?.removeAttribute('hidden');
   }
 
   const scene = document.querySelector<HTMLElement>('.scene');
@@ -116,7 +134,6 @@
 
 <style>
   .scene {
-    position: relative;
     padding: 4px;
     background: var(--bevel);
     clip-path: var(--chamfer);
@@ -127,99 +144,122 @@
     width: 100%;
     height: auto;
     background: var(--sky);
-    clip-path: var(--chamfer);
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
     image-rendering: pixelated;
   }
 
-  .controls {
-    position: absolute;
-    top: 1rem;
-    left: 1rem;
+  /* Sits below the action, like the command menu in a turn-based battle. */
+  .menu {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    margin-top: 4px;
+    padding: 0.75rem 1.25rem;
+    background: linear-gradient(160deg, var(--window-top), var(--window-bottom));
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 12px),
+      calc(100% - 12px) 100%,
+      12px 100%,
+      0 calc(100% - 12px)
+    );
   }
 
-  .stats {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    margin: 0;
-    padding: 0.4rem 0.9rem;
-    background: var(--window-bottom);
-    font-size: 0.85rem;
-    font-weight: 600;
-    line-height: 1.5;
-    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  }
-
-  .stats div {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .stats dt {
-    color: var(--muted);
-  }
-
-  /* Equal-width digits and a fixed width stop the panel jittering as numbers change. */
-  .stats dd {
-    min-width: 5.2em;
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
-  .controls[hidden],
-  .stats[hidden] {
+  .menu[hidden] {
     display: none;
   }
 
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
   button {
-    padding: 0.2rem 0.75rem;
+    padding: 0.2rem 0.9rem;
     border: 0;
-    background: var(--window-bottom);
-    color: var(--text);
+    background: var(--accent);
+    color: var(--on-accent);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     font-weight: 600;
+    white-space: nowrap;
     clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
     cursor: pointer;
   }
 
   button:hover,
   button:focus-visible {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--text);
+    color: var(--window-bottom);
     outline: none;
   }
 
-  /* Crop the sides on phones, so the scene isn't tiny. */
+  /* Fills downward, so that related numbers sit above each other. */
+  .stats {
+    display: grid;
+    flex: 1;
+    grid-template: repeat(2, auto) / repeat(3, 1fr);
+    grid-auto-flow: column;
+    gap: 0.25rem 2rem;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .stats dt {
+    color: var(--muted);
+  }
+
+  /* Equal-width digits stop the numbers jittering as they change. */
+  .stats dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats .party,
+  .stats .robot {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* Color keys for the chart. */
+  .stats .party::before,
+  .stats .robot::before {
+    content: '';
+    width: 0.65rem;
+    height: 0.65rem;
+    background: #4088f8;
+  }
+
+  .stats .robot::before {
+    background: #e84840;
+  }
+
   @media (max-width: 36rem) {
-    canvas {
-      aspect-ratio: 5 / 4;
-      object-fit: cover;
-      object-position: 50%;
+    .menu {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0.6rem 1rem 0.75rem;
     }
 
     .controls {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .controls,
-    .stats {
-      top: 0.75rem;
+      flex-direction: row;
     }
 
     .stats {
-      right: 0.75rem;
-      font-size: 0.75rem;
-    }
-
-    .stats div {
-      gap: 0.5rem;
+      grid-template: none / 1fr 1fr;
+      grid-auto-flow: row;
+      gap: 0 1.25rem;
+      font-size: 0.8rem;
     }
   }
 
