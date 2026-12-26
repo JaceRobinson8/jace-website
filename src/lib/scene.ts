@@ -1,5 +1,5 @@
-// Draws the battle, with the bar chart of results in front of it.
-import { BINS, BINS_PER_SIDE, FULL_HEALTH, isOver, TURNS, type Actor, type Side } from './battle';
+// Draws the battle.
+import { FULL_HEALTH, isOver, TURNS, type Actor, type Side } from './battle';
 import { drawLabel, drawRect } from './font';
 import { box, buildTree, MODELS, paint, transform } from './models';
 import {
@@ -15,7 +15,7 @@ import {
   type Frame,
   type Vec3,
 } from './polygons';
-import { barHeight, TICKS_PER_SECOND, type Showcase, type Simulation } from './simulation';
+import { TICKS_PER_SECOND, type Showcase, type Simulation } from './simulation';
 
 export interface Palette {
   skyTop: Color;
@@ -45,7 +45,7 @@ export const NIGHT: Palette = {
   shadow: [64, 68, 136],
 };
 
-const CAMERA: Camera = { position: { x: 0, y: 3.9, z: -9.6 }, pitch: 0.24, focalLength: 350 };
+const CAMERA: Camera = { position: { x: 0, y: 3.9, z: -9.6 }, pitch: 0.17, focalLength: 350 };
 const LIGHT: Vec3 = { x: 0.22, y: 0.62, z: -0.75 };
 const FOG_START = 22;
 const FOG_END = 70;
@@ -55,8 +55,6 @@ const GRASS: Color = [72, 160, 64];
 const GRASS_DARK: Color = [48, 128, 56];
 const EARTH: Color = [152, 104, 64];
 const CLIFF: Color = [216, 136, 72];
-const WIN: Color = [64, 136, 248];
-const LOSS: Color = [232, 72, 64];
 const HEAL: Color = [120, 240, 144];
 const BLAST: Color = [255, 224, 96];
 const LASER: Color = [255, 80, 80];
@@ -65,8 +63,6 @@ const LASER: Color = [255, 80, 80];
 const DAMAGE_SCALE = 37;
 
 const STAGE_TOP = 1.3;
-const BAR_WIDTH = 0.42;
-const BAR_Z = -2.5;
 
 interface Placement {
   x: number;
@@ -104,7 +100,7 @@ const PUFFS = [
 ] as const;
 
 function drawSky(frame: Frame, palette: Palette, ticks: number): void {
-  const horizonRow = frame.height * 0.36;
+  const horizonRow = frame.height * 0.48;
   for (let y = 0; y < frame.height; y++) {
     const color = mix(palette.skyTop, palette.horizon, Math.min(1, y / horizonRow));
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, color);
@@ -367,31 +363,6 @@ function buildShot(showcase: Showcase): Face[] {
   });
 }
 
-function barX(bin: number): number {
-  // A small gap separates the two sides.
-  return (bin - (BINS - 1) / 2) * BAR_WIDTH + (bin < BINS_PER_SIDE ? -0.08 : 0.08);
-}
-
-function buildChart({ tally, falling }: Simulation): Face[][] {
-  const bars = Array.from({ length: BINS }, (_, bin) => {
-    const height = Math.max(0.03, barHeight(tally, bin));
-    const color = bin < BINS_PER_SIDE ? LOSS : WIN;
-    return box({
-      at: [barX(bin), 0, BAR_Z],
-      size: [BAR_WIDTH * 0.92, height, BAR_WIDTH],
-      color: mix(color, WHITE, bin % 2 === 0 ? 0.14 : 0),
-    });
-  });
-  const blocks = falling.map(({ bin, y }) =>
-    box({
-      at: [barX(bin), y, BAR_Z],
-      size: [BAR_WIDTH * 0.92, 0.17, BAR_WIDTH],
-      color: mix(bin < BINS_PER_SIDE ? LOSS : WIN, WHITE, 0.45),
-    }),
-  );
-  return [...bars, ...blocks];
-}
-
 /** Where a point above an actor's head lands on screen. */
 function above(view: View, actor: Actor, lift: number) {
   const { x, z, height } = PLACEMENTS[actor];
@@ -437,5 +408,4 @@ export function drawScene(frame: Frame, simulation: Simulation, palette: Palette
   drawHealthBar(view, 'party', showcase.health.party);
   drawHealthBar(view, 'robot', showcase.health.robot);
   drawDamage(view, showcase);
-  for (const block of buildChart(simulation)) drawFaces(view, block);
 }

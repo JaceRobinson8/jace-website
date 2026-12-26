@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import { isOver } from '../src/lib/battle';
 import { samplingError } from '../src/lib/sampling';
 import {
-  barHeight,
   battlesDue,
   createSimulation,
   EXACT,
@@ -23,10 +22,10 @@ function run(seed: number, ticks: number) {
 }
 
 test('every battle, shown or not, is counted exactly once', () => {
-  const { tally, falling, simulated, shown } = run(1, 300);
+  const { tally, simulated, shown } = run(1, 300);
   expect(shown).toBeGreaterThan(0);
   expect(simulated).toBe(battlesDue(300));
-  expect(tally.total + falling.length).toBe(simulated + shown);
+  expect(tally.total).toBe(simulated + shown);
 });
 
 test('different seeds start out different', () => {
@@ -38,12 +37,4 @@ test('a finished run matches the exact answer', () => {
   finish(simulation);
   expect(simulation.tally.total).toBe(MAX_BATTLES);
   expect(samplingError(EXACT, simulation.tally)).toBeLessThan(0.015);
-});
-
-test('bars stay a sensible height however many battles there are', () => {
-  for (const ticks of [100, 250, 400, 560]) {
-    const { tally } = run(3, ticks);
-    const tallest = Math.max(...tally.counts.map((_, bin) => barHeight(tally, bin)));
-    expect(tallest).toBeLessThan(2.5);
-  }
 });

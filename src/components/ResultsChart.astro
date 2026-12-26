@@ -1,0 +1,317 @@
+---
+// How the simulated battles ended. Bars show the simulation so far, and the dark markers show
+// the exact chances that it converges on. src/lib/chartView.ts keeps it up to date.
+import { buildBars, describeBin, formatPercent, GRID_LINES, winnerOf } from '../lib/chart';
+import { createTally } from '../lib/sampling';
+import { EXACT } from '../lib/simulation';
+
+const bars = buildBars(createTally(EXACT.weights.length), EXACT);
+const gridLines = Array.from({ length: GRID_LINES }, (_, line) => line / (GRID_LINES - 1));
+const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
+---
+
+<section class="chart" aria-labelledby="chart-title" hidden>
+  <div class="heading">
+    <h2 id="chart-title">How the battles ended</h2>
+    <ul class="legend">
+      <li class="robot">Robot wins</li>
+      <li class="party">Party wins</li>
+      <li class="exact">Exact chance</li>
+    </ul>
+  </div>
+  <p class="axis-title">Share of battles</p>
+  <div class="plot">
+    {gridLines.map((position) => (
+      <div class="grid-line" style={`--position: ${position}`}>
+        <span data-grid />
+      </div>
+    ))}
+    <div class="columns">
+      {bars.map((_, bin) => (
+        <button
+          type="button"
+          class:list={['column', winnerOf(bin)]}
+          aria-label={describeBin(bin)}
+          tabindex={bin === 0 ? 0 : -1}
+        >
+          <span class="bar" />
+          <span class="marker" />
+        </button>
+      ))}
+    </div>
+    <div class="tooltip" hidden>
+      <strong></strong>
+      <span data-tip="result"></span>
+      <span data-tip="details"></span>
+    </div>
+  </div>
+  <div class="health-ticks" aria-hidden="true">
+    {healthTicks.map((label) => (
+      <span>{label}</span>
+    ))}
+  </div>
+  <p class="axis-title health">Winner’s remaining health</p>
+  <details>
+    <summary>Show the numbers</summary>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Result</th>
+          <th scope="col">Battles</th>
+          <th scope="col">Share</th>
+          <th scope="col">Exact</th>
+        </tr>
+      </thead>
+      <tbody>
+        {bars.map(({ exact }, bin) => (
+          <tr>
+            <th scope="row">{describeBin(bin)}</th>
+            <td data-cell="battles" />
+            <td data-cell="share" />
+            <td>{formatPercent(exact)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+</section>
+
+<style>
+  .chart {
+    --surface: light-dark(#fbfdff, #0b1230);
+    --grid: light-dark(#d9e3ee, #26315c);
+    --robot: light-dark(#ec4647, #eb6263);
+    --party: light-dark(#257de0, #338ced);
+    margin-top: 4px;
+    padding: 1rem 1.25rem;
+    background: var(--surface);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  .chart[hidden],
+  .tooltip[hidden] {
+    display: none;
+  }
+
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    text-shadow: none;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .legend li::before {
+    content: '';
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    background: var(--party);
+  }
+
+  .legend .robot::before {
+    background: var(--robot);
+  }
+
+  .legend .exact::before {
+    width: 1rem;
+    height: 2px;
+    background: var(--text);
+  }
+
+  .axis-title {
+    margin: 0.6rem 0 0.7rem;
+    color: var(--muted);
+  }
+
+  .axis-title.health {
+    margin: 0;
+    padding-inline: 2.75rem 1rem;
+    text-align: center;
+  }
+
+  .plot {
+    position: relative;
+    height: 13rem;
+    margin-inline: 2.75rem 1rem;
+  }
+
+  .grid-line {
+    position: absolute;
+    inset: auto 0 calc(var(--position) * 100%);
+    height: 1px;
+    background: var(--grid);
+  }
+
+  .grid-line:first-child {
+    background: var(--muted);
+  }
+
+  .grid-line span {
+    position: absolute;
+    right: calc(100% + 0.5rem);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    transform: translateY(-50%);
+  }
+
+  .columns {
+    position: absolute;
+    inset: 0;
+    display: flex;
+  }
+
+  /* The whole column responds to the pointer, not only the painted bar. */
+  .column {
+    position: relative;
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: default;
+  }
+
+  .bar {
+    position: absolute;
+    inset: auto 1px 0;
+    height: calc(var(--share, 0) * 100%);
+    border-radius: 4px 4px 0 0;
+    background: var(--party);
+    transition: height 0.15s linear;
+  }
+
+  .robot .bar {
+    background: var(--robot);
+  }
+
+  .column:hover .bar,
+  .column:focus-visible .bar {
+    filter: brightness(1.15);
+  }
+
+  .column:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* A thin outline in the background color keeps it visible across a bar. */
+  .marker {
+    position: absolute;
+    inset: auto 1px calc(var(--exact, 0) * 100% - 1px);
+    height: 2px;
+    background: var(--text);
+    box-shadow: 0 0 0 1px var(--surface);
+    transition: bottom 0.15s linear;
+  }
+
+  /* Slides from left-aligned to right-aligned, so that it never leaves the chart. */
+  .tooltip {
+    --center: calc((var(--bin) + 0.5) / 16 * 100%);
+    position: absolute;
+    bottom: calc(100% - 1.5rem);
+    left: var(--center);
+    display: grid;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(calc(var(--center) * -1));
+  }
+
+  .tooltip strong {
+    color: var(--text);
+    font-size: 1.1rem;
+  }
+
+  .health-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.35rem 1rem 0 2.75rem;
+    color: var(--muted);
+  }
+
+  /* Zero-width boxes, so that each label is centered on its tick. */
+  .health-ticks span {
+    display: flex;
+    justify-content: center;
+    width: 0;
+  }
+
+  details {
+    margin-top: 0.75rem;
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 0.5rem;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 0.25rem 0 0.25rem 0.75rem;
+    border-bottom: 1px solid var(--grid);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  thead th,
+  thead th:first-child {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  @media (max-width: 36rem) {
+    .chart {
+      padding: 0.75rem 1rem;
+      font-size: 0.8rem;
+    }
+
+    .plot {
+      height: 10rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar,
+    .marker {
+      transition: none;
+    }
+  }
+</style>

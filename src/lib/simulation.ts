@@ -1,5 +1,5 @@
 // One visitor's run. A battle plays out on screen while more and more are simulated behind
-// the scenes, and every result drops a block onto the bar chart.
+// the scenes, and every result is counted in the chart below it.
 import {
   applyOutcome,
   BINS,
@@ -19,12 +19,6 @@ export const TICKS_PER_SECOND = 20;
 export const MAX_BATTLES = 100_000;
 
 export const EXACT = exactResults();
-/** Height of the tallest bar once the chart has settled. */
-const CHART_HEIGHT = 1.3;
-const BLOCK_HEIGHT = 0.17;
-const DROP_HEIGHT = 2.4;
-const DROP_PER_TICK = 0.13;
-const MAX_FALLING = 10;
 const VICTORY_TICKS = 24;
 
 /** The battle on screen. */
@@ -37,16 +31,10 @@ export interface Showcase {
   duration: number;
 }
 
-export interface FallingBlock {
-  bin: number;
-  y: number;
-}
-
 export interface Simulation {
   seed: number;
   random: () => number;
   tally: Tally;
-  falling: FallingBlock[];
   /** Battles simulated behind the scenes so far. */
   simulated: number;
   showcase: Showcase;
@@ -75,7 +63,6 @@ export function createSimulation(seed: number): Simulation {
     seed,
     random,
     tally: createTally(BINS),
-    falling: [],
     simulated: 0,
     showcase: startShowcase(random, 0),
     ticks: 0,
@@ -89,17 +76,8 @@ export function battlesDue(ticks: number): number {
   return Math.min(MAX_BATTLES, Math.floor(3 * seconds + 10 ** (seconds / 4) - 1));
 }
 
-/**
- * Height of a bar. Blocks start at full size. Once the chart is big enough they shrink as
- * more arrive, so that it settles at a fixed height.
- */
-export function barHeight({ counts, total }: Tally, bin: number): number {
-  const settled = CHART_HEIGHT / Math.max(...EXACT.weights) / Math.max(1, total);
-  return (counts[bin] ?? 0) * Math.min(BLOCK_HEIGHT, settled);
-}
-
 function advanceShowcase(simulation: Simulation): void {
-  const { showcase, random, ticks } = simulation;
+  const { showcase, random, tally, ticks } = simulation;
   showcase.elapsed += 1;
   if (showcase.elapsed < showcase.duration) return;
 
@@ -111,7 +89,7 @@ function advanceShowcase(simulation: Simulation): void {
   showcase.elapsed = 0;
   if (isOver(showcase.health)) {
     showcase.duration = VICTORY_TICKS;
-    simulation.falling.push({ bin: resultBin(showcase.health), y: DROP_HEIGHT });
+    record(tally, resultBin(showcase.health));
     return;
   }
   showcase.turn += 1;
@@ -119,30 +97,20 @@ function advanceShowcase(simulation: Simulation): void {
   showcase.duration = turnDuration(ticks);
 }
 
+function simulateUntil(simulation: Simulation, battles: number): void {
+  for (; simulation.simulated < battles; simulation.simulated++) {
+    record(simulation.tally, playBattle(simulation.random));
+  }
+}
+
 /** Move the simulation forward by one tick. */
 export function step(simulation: Simulation): void {
-  const { tally, random } = simulation;
   simulation.ticks += 1;
-
-  simulation.falling = simulation.falling.filter((block) => {
-    block.y -= DROP_PER_TICK;
-    if (block.y > barHeight(tally, block.bin)) return true;
-    record(tally, block.bin);
-    return false;
-  });
   advanceShowcase(simulation);
-
-  for (; simulation.simulated < battlesDue(simulation.ticks); simulation.simulated++) {
-    const bin = playBattle(random);
-    // There are soon far too many battles to show a block falling for each one.
-    if (simulation.falling.length < MAX_FALLING) simulation.falling.push({ bin, y: DROP_HEIGHT });
-    else record(tally, bin);
-  }
+  simulateUntil(simulation, battlesDue(simulation.ticks));
 }
 
 /** Skip straight to a settled chart, for visitors who prefer no motion. */
 export function finish(simulation: Simulation): void {
-  for (; simulation.simulated < MAX_BATTLES; simulation.simulated++) {
-    record(simulation.tally, playBattle(simulation.random));
-  }
+  simulateUntil(simulation, MAX_BATTLES);
 }
