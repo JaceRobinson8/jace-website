@@ -44,8 +44,6 @@ export interface Resume {
   headline: string;
   location: string;
   summary: string;
-  /** Short points shown on the home page. */
-  highlights: string[];
   links: Link[];
   experience: Experience[];
   education: Education[];
@@ -59,11 +57,6 @@ export const resume: Resume = {
   location: 'Dayton, OH, USA',
   summary:
     'Data scientist and Python developer with 8+ years of experience building software tools for complex problems. Proven track record leading technical teams and translating complex problems into production-ready Python systems — from computer vision pipelines and LLM-powered document analysis to Monte Carlo simulations and optimization platforms.',
-  highlights: [
-    'Team lead for 5 senior computer scientists, using AI to accelerate hardware reverse engineering of drones.',
-    'Led technical direction for a $1M+ customer program on trust and assurance of microelectronics.',
-    'Designed and implemented a Python-based optimization tool that yielded up to 30% more effective cybersecurity mitigations under a budget constraint.',
-  ],
   links: [
     { label: 'GitHub', url: 'https://github.com/JaceRobinson8' },
     { label: 'LinkedIn', url: 'https://www.linkedin.com/in/jace-robinson-2143b5137/' },

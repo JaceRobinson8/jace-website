@@ -1,13 +1,9 @@
 ---
 import { Image } from 'astro:assets';
 import headshot from '../assets/headshot.jpeg';
-import PostList from '../components/PostList.astro';
 import { resume } from '../data/resume';
 import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/paths';
-import { getPosts } from '../lib/posts';
-
-const recentPosts = (await getPosts()).slice(0, 3);
 ---
 
 <Layout>
@@ -28,20 +24,8 @@ const recentPosts = (await getPosts()).slice(0, 3);
   </div>
   <p>{resume.summary}</p>
 
-  <h2>Highlights</h2>
-  <ul>
-    {resume.highlights.map((highlight) => (
-      <li>{highlight}</li>
-    ))}
-  </ul>
   <p>
     <a href={withBase('/resume/')}>Read the full resume</a>
-  </p>
-
-  <h2>Recent posts</h2>
-  <PostList posts={recentPosts} />
-  <p>
-    <a href={withBase('/blog/')}>See all posts</a>
   </p>
 </Layout>
 
