@@ -19,7 +19,7 @@ function simulate(seed: number, battles: number) {
 }
 
 const EXACT = exactResults();
-const EXACT_WIN_CHANCE = EXACT.weights.slice(BINS / 2).reduce((a, b) => a + b, 0);
+const EXACT_WIN_CHANCE = EXACT.weights.slice(0, BINS / 2).reduce((a, b) => a + b, 0);
 
 test.each(TURNS.map((turn) => [turn.actor, turn] as const))(
   'the chances for %s add up to 1',
@@ -35,11 +35,11 @@ test('health stays between empty and full', () => {
   expect(applyOutcome(FULL_HEALTH, hit).robot).toBe(0);
 });
 
-test('results run from a crushing defeat to a flawless victory', () => {
-  expect(resultBin({ party: 0, robot: FULL_HEALTH.robot })).toBe(0);
-  expect(resultBin({ party: 0, robot: 1 })).toBe(BINS / 2 - 1);
-  expect(resultBin({ party: 1, robot: 0 })).toBe(BINS / 2);
-  expect(resultBin({ party: FULL_HEALTH.party, robot: 0 })).toBe(BINS - 1);
+test('results run from a flawless party win to a flawless robot win', () => {
+  expect(resultBin({ party: FULL_HEALTH.party, robot: 0 })).toBe(0);
+  expect(resultBin({ party: 1, robot: 0 })).toBe(BINS / 2 - 1);
+  expect(resultBin({ party: 0, robot: 1 })).toBe(BINS / 2);
+  expect(resultBin({ party: 0, robot: FULL_HEALTH.robot })).toBe(BINS - 1);
 });
 
 describe('the simulation agrees with the exact answer', () => {
@@ -69,7 +69,7 @@ describe('the simulation agrees with the exact answer', () => {
 
 describe('estimateWinChance', () => {
   const counts = (losses: number, wins: number) =>
-    Array.from({ length: BINS }, (_, bin) => (bin === 0 ? losses : bin === BINS - 1 ? wins : 0));
+    Array.from({ length: BINS }, (_, bin) => (bin === 0 ? wins : bin === BINS - 1 ? losses : 0));
 
   test('is wide open before any battle', () => {
     expect(estimateWinChance(counts(0, 0))).toMatchObject({ chance: 0.5, margin: 0.5 });

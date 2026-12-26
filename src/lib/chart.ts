@@ -36,13 +36,13 @@ export function axisTop(bars: readonly Bar[]): number {
 }
 
 export function winnerOf(bin: number): Side {
-  return bin < BINS_PER_SIDE ? 'robot' : 'party';
+  return bin < BINS_PER_SIDE ? 'party' : 'robot';
 }
 
 /** For example "Party wins with 25–38% health left". */
 export function describeBin(bin: number): string {
   const winner = winnerOf(bin);
-  const step = winner === 'robot' ? BINS_PER_SIDE - 1 - bin : bin - BINS_PER_SIDE;
+  const step = winner === 'party' ? BINS_PER_SIDE - 1 - bin : bin - BINS_PER_SIDE;
   const percent = (value: number) => Math.round((value / BINS_PER_SIDE) * 100);
   const name = winner === 'robot' ? 'Robot' : 'Party';
   return `${name} wins with ${percent(step)}–${percent(step + 1)}% health left`;

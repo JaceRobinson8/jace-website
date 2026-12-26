@@ -25,10 +25,10 @@ test.each([
   expect(axisTop([{ battles, share: 0, exact: 0, expected: 0 }])).toBe(top);
 });
 
-test('labels run from a crushing defeat to a flawless victory', () => {
-  expect(describeBin(0)).toBe('Robot wins with 88–100% health left');
-  expect(describeBin(7)).toBe('Robot wins with 0–13% health left');
-  expect(describeBin(8)).toBe('Party wins with 0–13% health left');
-  expect(describeBin(15)).toBe('Party wins with 88–100% health left');
-  expect([winnerOf(7), winnerOf(8)]).toEqual(['robot', 'party']);
+test('labels run from a flawless party win to a flawless robot win', () => {
+  expect(describeBin(0)).toBe('Party wins with 88–100% health left');
+  expect(describeBin(7)).toBe('Party wins with 0–13% health left');
+  expect(describeBin(8)).toBe('Robot wins with 0–13% health left');
+  expect(describeBin(15)).toBe('Robot wins with 88–100% health left');
+  expect([winnerOf(7), winnerOf(8)]).toEqual(['party', 'robot']);
 });

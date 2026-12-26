@@ -6,17 +6,16 @@ import { describeBin, GRID_LINES, winnerOf } from '../lib/chart';
 
 const bins = Array.from({ length: BINS }, (_, bin) => bin);
 const gridLines = Array.from({ length: GRID_LINES }, (_, line) => line / (GRID_LINES - 1));
-const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
 ---
 
 <section class="chart" aria-labelledby="chart-title" hidden>
   <div class="heading">
-    <h2 id="chart-title">Battles by winner’s remaining health</h2>
-    <ul class="legend">
-      <li class="robot">Robot wins</li>
-      <li class="party">Party wins</li>
-      <li class="expected">Expected</li>
-    </ul>
+    <h2 id="chart-title">Health the winner had left</h2>
+    <p class="expected">Expected</p>
+  </div>
+  <div class="sides">
+    <span class="party">Party wins</span>
+    <span class="robot">Robot wins</span>
   </div>
   <div class="plot">
     {gridLines.map((position) => (
@@ -24,6 +23,7 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
         <span data-grid />
       </div>
     ))}
+    <div class="divider"></div>
     <div class="columns">
       {bins.map((bin) => (
         <button
@@ -43,10 +43,12 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
       <span data-tip="details"></span>
     </div>
   </div>
-  <div class="health-ticks" aria-hidden="true">
-    {healthTicks.map((label) => (
-      <span>{label}</span>
-    ))}
+  <div class="health" aria-hidden="true">
+    <span class="tick">100%</span>
+    <span>Party health</span>
+    <span class="tick">0%</span>
+    <span>Robot health</span>
+    <span class="tick">100%</span>
   </div>
 </section>
 
@@ -73,7 +75,7 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
   .heading {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 0.25rem 1.5rem;
   }
@@ -84,22 +86,16 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     text-shadow: none;
   }
 
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1.1rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .legend li {
+  .expected,
+  .sides span {
     display: flex;
     align-items: center;
     gap: 0.4rem;
+    margin: 0;
   }
 
-  .legend li::before {
+  .expected::before,
+  .sides span::before {
     content: '';
     width: 0.7rem;
     height: 0.7rem;
@@ -107,14 +103,23 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     background: var(--party);
   }
 
-  .legend .robot::before {
+  .sides .robot::before {
     background: var(--robot);
   }
 
-  .legend .expected::before {
+  .expected::before {
     width: 1rem;
     height: 2px;
     background: var(--text);
+  }
+
+  /* A heading above each half of the chart. */
+  .sides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+    margin: 0.35rem 1rem 0 2.5rem;
+    font-weight: 600;
   }
 
   .plot {
@@ -140,6 +145,13 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     color: var(--muted);
     font-variant-numeric: tabular-nums;
     transform: translateY(-50%);
+  }
+
+  .divider {
+    position: absolute;
+    inset: -1.5rem auto 0 50%;
+    width: 1px;
+    background: var(--muted);
   }
 
   .columns {
@@ -218,18 +230,21 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     font-size: 1.1rem;
   }
 
-  .health-ticks {
-    display: flex;
-    justify-content: space-between;
+  .health {
+    display: grid;
+    grid-template-columns: 0 1fr 0 1fr 0;
+    justify-items: center;
     margin: 0.35rem 1rem 0 2.5rem;
-    color: var(--muted);
+    font-weight: 600;
   }
 
-  /* Zero-width boxes, so that each label is centered on its tick. */
-  .health-ticks span {
+  /* Zero-width boxes, so that each label is centered on its spot. */
+  .health .tick {
     display: flex;
     justify-content: center;
     width: 0;
+    color: var(--muted);
+    font-weight: 400;
   }
 
   /* Beside the picture, this is the top right corner of the panel. */
@@ -253,7 +268,7 @@ const healthTicks = ['100%', '50%', '0%', '50%', '100%'];
     /* Whatever height is left over once everything else is on the screen. */
     .plot {
       flex: none;
-      height: clamp(5.5rem, 100svh - 29rem, 13rem);
+      height: clamp(5.5rem, 100svh - 29.5rem, 13rem);
       margin-top: 0.75rem;
     }
   }

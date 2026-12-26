@@ -80,14 +80,14 @@ export const BINS_PER_SIDE = 8;
 export const BINS = BINS_PER_SIDE * 2;
 
 /**
- * Which bar a finished battle belongs to, from a crushing defeat on the left to a
- * flawless victory on the right, judged by how much health the winner has left.
+ * Which bar a finished battle belongs to, from a flawless party win on the left to a
+ * flawless robot win on the right, judged by how much health the winner has left.
  */
 export function resultBin({ party, robot }: Health): number {
   const portion = (left: number, full: number) => Math.floor(((left - 1) / full) * BINS_PER_SIDE);
-  return robot > 0
-    ? BINS_PER_SIDE - 1 - portion(robot, FULL_HEALTH.robot)
-    : BINS_PER_SIDE + portion(party, FULL_HEALTH.party);
+  return robot === 0
+    ? BINS_PER_SIDE - 1 - portion(party, FULL_HEALTH.party)
+    : BINS_PER_SIDE + portion(robot, FULL_HEALTH.robot);
 }
 
 /** One turn: the health beforehand, and what happens next. */
@@ -174,8 +174,8 @@ export interface Estimate {
  */
 export function estimateWinChance(counts: readonly number[]): Estimate {
   const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
-  const losses = sum(counts.slice(0, BINS_PER_SIDE));
-  const wins = sum(counts.slice(BINS_PER_SIDE));
+  const wins = sum(counts.slice(0, BINS_PER_SIDE));
+  const losses = sum(counts.slice(BINS_PER_SIDE));
   const total = wins + losses;
   if (total === 0) return { wins, losses, chance: 0.5, margin: 0.5 };
 
