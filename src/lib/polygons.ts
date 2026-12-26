@@ -122,13 +122,6 @@ export function normal({ points: [a, b, c] }: Face): Vec3 {
   return { x: x / length, y: y / length, z: z / length };
 }
 
-export function transform(faces: Face[], move: (point: Vec3) => Vec3): Face[] {
-  return faces.map(({ points: [a, b, c], color }) => ({
-    points: [move(a), move(b), move(c)],
-    color,
-  }));
-}
-
 export function rotateY(angle: number): (point: Vec3) => Vec3 {
   const sin = Math.sin(angle);
   const cos = Math.cos(angle);

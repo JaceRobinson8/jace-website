@@ -47,7 +47,7 @@ This repo is public, so keep the original CV and private contact details out of 
 The style is modeled on PlayStation 1 games. Day is a bright theme and night is a blue menu theme. Visitors start with whichever matches their device, and the button in the top menu switches and remembers their choice.
 
 - **Colors and window frames:** the variables at the top of `src/styles/global.css`.
-- **Home page scene:** `src/lib/scene.ts` holds the island, drone and day/night palettes. `src/lib/polygons.ts` draws the triangles.
+- **Home page simulation:** `src/lib/simulation.ts` holds the hidden island and the pace of the run, `src/lib/sampling.ts` the statistics, `src/lib/scene.ts` the colors and camera, and `src/lib/polygons.ts` the triangle drawing.
 - **Panels:** add `class="window"` to any element to give it the beveled frame.
 
 ## Where things are

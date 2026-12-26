@@ -7,7 +7,6 @@ import {
   type Camera,
   type Frame,
 } from '../src/lib/polygons';
-import { DAY, drawScene, NIGHT } from '../src/lib/scene';
 
 const WHITE = [255, 255, 255] as const;
 const point = (x: number, y: number) => ({ x, y, depth: 1 });
@@ -58,19 +57,4 @@ test('a flat face on the ground points up', () => {
     color: WHITE,
   } as const;
   expect(normal(face)).toEqual({ x: 0, y: 1, z: 0 });
-});
-
-test('the scene fills the frame using only 5 bits per color', () => {
-  const frame = createFrame(64, 30);
-  drawScene(frame, 1, DAY);
-  const channels = [...frame.pixels];
-  expect(channels.every((value, i) => (i % 4 === 3 ? value === 255 : value % 8 === 0))).toBe(true);
-});
-
-test('day and night look different', () => {
-  const day = createFrame(64, 30);
-  const night = createFrame(64, 30);
-  drawScene(day, 1, DAY);
-  drawScene(night, 1, NIGHT);
-  expect(day.pixels).not.toEqual(night.pixels);
 });

@@ -1,4 +1,4 @@
-// The low-poly island and drone on the home page.
+// Draws the sampled island: a 3D histogram rising out of the sea.
 import {
   fillTriangle,
   mix,
@@ -6,13 +6,20 @@ import {
   project,
   rotateY,
   setPixel,
-  transform,
   type Camera,
   type Color,
   type Face,
   type Frame,
   type Vec3,
 } from './polygons';
+import {
+  CELL_SIZE,
+  columnHeight,
+  GRID,
+  TICKS_PER_SECOND,
+  type FallingBlock,
+  type Simulation,
+} from './simulation';
 
 export interface Palette {
   skyTop: Color;
@@ -39,62 +46,22 @@ export const NIGHT: Palette = {
   shadow: [40, 48, 104],
 };
 
-const CAMERA: Camera = { position: { x: 0, y: 4.1, z: -9.5 }, pitch: 0.3, focalLength: 250 };
+const CAMERA: Camera = { position: { x: 0, y: 5, z: -9.5 }, pitch: 0.4, focalLength: 235 };
 const LIGHT: Vec3 = { x: -0.5, y: 0.75, z: -0.43 };
 const FOG_START = 11;
 const FOG_END = 26;
 
-const GRASS: Color = [96, 176, 72];
-const SAND: Color = [232, 208, 144];
+const SAND: Color = [240, 216, 152];
+const GRASS: Color = [96, 184, 72];
 const ROCK: Color = [168, 144, 120];
-const LEAF: Color = [40, 128, 72];
-const WALL: Color = [232, 224, 208];
-const ROOF: Color = [216, 88, 56];
-const HULL: Color = [240, 184, 40];
-const METAL: Color = [136, 144, 168];
-const LENS: Color = [208, 48, 48];
-
-interface Prism {
-  at: Vec3;
-  sides: number;
-  height: number;
-  bottom: number;
-  /** Radius of the top; 0 makes a cone. */
-  top: number;
-  color: Color;
-  turn?: number;
-}
-
-/** Build a many-sided column or cone. Trees, houses and the drone are all made of these. */
-export function prism({ at, sides, height, bottom, top, color, turn = 0 }: Prism): Face[] {
-  const corner = (index: number, radius: number, y: number): Vec3 => {
-    const angle = turn + (index / sides) * Math.PI * 2;
-    return { x: at.x + Math.cos(angle) * radius, y, z: at.z + Math.sin(angle) * radius };
-  };
-  const roof = at.y + height;
-  const middle = { x: at.x, y: roof, z: at.z };
-
-  return Array.from({ length: sides }, (_, i): Face[] => {
-    const [a, b] = [corner(i, bottom, at.y), corner(i, top, roof)];
-    const [c, d] = [corner(i + 1, top, roof), corner(i + 1, bottom, at.y)];
-    return [
-      { points: [a, b, c], color },
-      { points: [a, c, d], color },
-      { points: [middle, c, b], color },
-    ];
-  }).flat();
-}
-
-function groundHeight(x: number, z: number): number {
-  const shore = 1 - Math.hypot(x, z * 1.15) / 3.9;
-  const hill = 1.9 * Math.exp(-((x + 1.5) ** 2 + (z - 0.9) ** 2) / 0.9);
-  const bumps = 0.14 * Math.sin(x * 4.1 + z * 2.3);
-  return Math.max(0, shore * 0.85 + (shore > 0 ? hill + bumps : 0));
-}
+const SNOW: Color = [248, 248, 255];
+const FALLING: Color = [248, 184, 40];
+const FALLING_SIZE = 0.24;
 
 function groundColor(height: number): Color {
-  if (height > 1.15) return ROCK;
-  return height > 0.2 ? GRASS : SAND;
+  if (height > 2.2) return SNOW;
+  if (height > 1.25) return ROCK;
+  return height > 0.38 ? GRASS : SAND;
 }
 
 /** Make a square grid of triangles, two for each cell. */
@@ -107,127 +74,6 @@ function grid(cells: number, size: number, makeFace: (points: Face['points']) =>
     const [a, b, c, d] = [point(i, j), point(i, j + 1), point(i + 1, j + 1), point(i + 1, j)];
     return [makeFace([a, b, c]), makeFace([a, c, d])];
   }).flat();
-}
-
-function buildGround(): Face[] {
-  const lift = ({ x, z }: Vec3): Vec3 => ({ x, y: groundHeight(x, z), z });
-  return grid(13, 0.66, ([a, b, c]) => {
-    const points = [lift(a), lift(b), lift(c)] as const;
-    const height = (points[0].y + points[1].y + points[2].y) / 3;
-    return { points, color: groundColor(height) };
-  }).filter(({ points }) => points.some((point) => point.y > 0));
-}
-
-function buildTree(x: number, z: number): Face[] {
-  const y = groundHeight(x, z) - 0.1;
-  return [
-    ...prism({ at: { x, y, z }, sides: 4, height: 0.4, bottom: 0.08, top: 0.08, color: ROCK }),
-    ...prism({ at: { x, y: y + 0.3, z }, sides: 5, height: 0.9, bottom: 0.4, top: 0, color: LEAF }),
-  ];
-}
-
-function buildHouse(x: number, z: number): Face[] {
-  const y = groundHeight(x, z) - 0.15;
-  const base = { sides: 4, turn: Math.PI / 4 };
-  return [
-    ...prism({ ...base, at: { x, y, z }, height: 0.65, bottom: 0.48, top: 0.48, color: WALL }),
-    ...prism({
-      ...base,
-      at: { x, y: y + 0.65, z },
-      height: 0.4,
-      bottom: 0.62,
-      top: 0,
-      color: ROOF,
-    }),
-  ];
-}
-
-const TREES = [
-  [-2.6, -0.4],
-  [-0.4, 1.9],
-  [0.5, 2.1],
-  [2.2, 1],
-  [2.5, 0.2],
-  [-1.2, -1.7],
-] as const;
-
-const ISLAND: Face[] = [
-  ...buildGround(),
-  ...TREES.flatMap(([x, z]) => buildTree(x, z)),
-  ...buildHouse(0.7, -0.9),
-  ...buildHouse(1.6, -0.3),
-];
-
-function buildRotor(x: number, z: number, spin: number): Face[] {
-  const blade = (from: number, to: number): Vec3 => ({ x: from, y: 0.24, z: to });
-  const blades: Face[] = [
-    { points: [blade(-0.55, -0.09), blade(-0.55, 0.09), blade(0.55, 0.09)], color: WALL },
-    { points: [blade(-0.55, -0.09), blade(0.55, 0.09), blade(0.55, -0.09)], color: WALL },
-  ];
-  const turn = rotateY(spin);
-  return [
-    ...prism({ at: { x, y: 0, z }, sides: 5, height: 0.22, bottom: 0.13, top: 0.1, color: METAL }),
-    ...transform(blades, (point) => {
-      const turned = turn(point);
-      return { x: turned.x + x, y: turned.y, z: turned.z + z };
-    }),
-  ];
-}
-
-/** One long arm; two of them crossed hold the four rotors. */
-function buildArm(angle: number): Face[] {
-  const bar = prism({
-    at: { x: 0, y: 0, z: 0 },
-    sides: 4,
-    turn: Math.PI / 4,
-    height: 0.1,
-    bottom: 0.1,
-    top: 0.1,
-    color: METAL,
-  });
-  const turn = rotateY(angle);
-  return transform(bar, ({ x, y, z }) => turn({ x: x * 17, y, z }));
-}
-
-function buildDrone(time: number): Face[] {
-  const reach = 0.85;
-  const spin = time * 17;
-  const parts = [
-    ...buildArm(Math.PI / 4),
-    ...buildArm(-Math.PI / 4),
-    ...prism({
-      at: { x: 0, y: -0.12, z: 0 },
-      sides: 6,
-      height: 0.34,
-      bottom: 0.46,
-      top: 0.26,
-      color: HULL,
-    }),
-    ...prism({
-      at: { x: 0, y: -0.1, z: -0.4 },
-      sides: 4,
-      height: 0.16,
-      bottom: 0.13,
-      top: 0.1,
-      color: LENS,
-    }),
-    ...buildRotor(reach, reach, spin),
-    ...buildRotor(-reach, reach, -spin),
-    ...buildRotor(reach, -reach, -spin),
-    ...buildRotor(-reach, -reach, spin),
-  ];
-  const turn = rotateY(0.35 + Math.sin(time * 0.6) * 0.3);
-  const lift = 2.9 + Math.sin(time * 1.4) * 0.12;
-  // Tip the nose down so the rotors can be seen from the front.
-  const [sin, cos] = [Math.sin(0.4), Math.cos(0.4)];
-  return transform(parts, (point) => {
-    const { x, y, z } = turn(point);
-    return {
-      x: x + 1.7 + Math.sin(time * 0.5) * 0.3,
-      y: y * cos + z * sin + lift,
-      z: z * cos - y * sin - 2.4,
-    };
-  });
 }
 
 function buildSea(time: number, color: Color): Face[] {
@@ -256,23 +102,105 @@ function shade(face: Face, depth: number, palette: Palette): Color {
   return mix(lit, palette.horizon, fog);
 }
 
-/** Draw faces from far to near, so that closer ones cover the ones behind them. */
-function drawFaces(frame: Frame, faces: Face[], palette: Palette): void {
-  const visible = faces.flatMap((face) => {
-    const [a, b, c] = face.points.map((point) => project(point, CAMERA, frame));
-    if (!a || !b || !c) return [];
-    return [{ face, corners: [a, b, c] as const, depth: (a.depth + b.depth + c.depth) / 3 }];
+function drawFace(frame: Frame, face: Face, palette: Palette): void {
+  const [a, b, c] = face.points.map((point) => project(point, CAMERA, frame));
+  if (!a || !b || !c) return;
+  fillTriangle(frame, [a, b, c], shade(face, (a.depth + b.depth + c.depth) / 3, palette));
+}
+
+/** The four ground corners of a column, clockwise from above, after turning the island. */
+type Footprint = readonly [Vec3, Vec3, Vec3, Vec3];
+
+interface Column {
+  footprint: Footprint;
+  /** Height of the neighbor on each side; anything lower than that is hidden. */
+  neighbors: readonly [number, number, number, number];
+  bottom: number;
+  top: number;
+  color: Color;
+}
+
+function columnFaces({ footprint, neighbors, bottom, top, color }: Column): Face[] {
+  const at = ({ x, z }: Vec3, y: number): Vec3 => ({ x, y, z });
+  const [a, b, c, d] = footprint;
+  const sides = [
+    [b, a, neighbors[0]],
+    [c, b, neighbors[1]],
+    [d, c, neighbors[2]],
+    [a, d, neighbors[3]],
+  ] as const;
+
+  const walls = sides.flatMap(([left, right, neighbor]): Face[] => {
+    const low = Math.max(bottom, neighbor);
+    if (low >= top) return [];
+    return [
+      { points: [at(left, low), at(left, top), at(right, top)], color },
+      { points: [at(left, low), at(right, top), at(right, low)], color },
+    ];
   });
-  visible.sort((first, second) => second.depth - first.depth);
-  for (const { face, corners, depth } of visible) {
-    fillTriangle(frame, corners, shade(face, depth, palette));
+  return [
+    ...walls,
+    { points: [at(a, top), at(b, top), at(c, top)], color },
+    { points: [at(a, top), at(c, top), at(d, top)], color },
+  ];
+}
+
+function footprintOf(cell: number, turn: (point: Vec3) => Vec3): Footprint {
+  const corner = (i: number, j: number): Vec3 =>
+    turn({ x: (i - GRID / 2) * CELL_SIZE, y: 0, z: (j - GRID / 2) * CELL_SIZE });
+  const i = cell % GRID;
+  const j = Math.floor(cell / GRID);
+  return [corner(i, j), corner(i, j + 1), corner(i + 1, j + 1), corner(i + 1, j)];
+}
+
+function landFaces({ tally }: Simulation, cell: number, footprint: Footprint): Face[] {
+  const top = columnHeight(tally, cell);
+  if (top === 0) return [];
+  const i = cell % GRID;
+  // The island never reaches the edge of the grid, so wrapping around at the sides is harmless.
+  const neighbors = [
+    columnHeight(tally, cell - 1),
+    columnHeight(tally, cell + GRID),
+    columnHeight(tally, cell + 1),
+    columnHeight(tally, cell - GRID),
+  ] as const;
+  // A faint checkerboard keeps neighboring columns apart on flat ground.
+  const isDark = (i + Math.floor(cell / GRID)) % 2 === 0;
+  const color = mix(groundColor(top), [0, 0, 0], isDark ? 0.08 : 0);
+  return columnFaces({ footprint, neighbors, bottom: 0, top, color });
+}
+
+function fallingFaces({ y }: FallingBlock, footprint: Footprint): Face[] {
+  const neighbors = [0, 0, 0, 0] as const;
+  return columnFaces({ footprint, neighbors, bottom: y, top: y + FALLING_SIZE, color: FALLING });
+}
+
+function drawIsland(frame: Frame, simulation: Simulation, palette: Palette): void {
+  const turn = rotateY((simulation.ticks / TICKS_PER_SECOND) * 0.12);
+  const columns = simulation.tally.counts.map((_, cell) => {
+    const footprint = footprintOf(cell, turn);
+    const [a, , c] = footprint;
+    const middle = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 };
+    const distance = Math.hypot(middle.x - CAMERA.position.x, middle.z - CAMERA.position.z);
+    return { cell, footprint, distance };
+  });
+
+  // Draw from far to near, so that closer columns cover the ones behind them.
+  columns.sort((first, second) => second.distance - first.distance);
+  for (const { cell, footprint } of columns) {
+    const blocks = simulation.falling.filter((block) => block.cell === cell);
+    const faces = [
+      ...landFaces(simulation, cell, footprint),
+      ...blocks.flatMap((block) => fallingFaces(block, footprint)),
+    ];
+    for (const face of faces) drawFace(frame, face, palette);
   }
 }
 
-/** Draw the whole scene as it looks `time` seconds in. */
-export function drawScene(frame: Frame, time: number, palette: Palette): void {
+export function drawScene(frame: Frame, simulation: Simulation, palette: Palette): void {
   drawSky(frame, palette);
-  drawFaces(frame, buildSea(time, palette.sea), palette);
-  drawFaces(frame, transform(ISLAND, rotateY(time * 0.12)), palette);
-  drawFaces(frame, buildDrone(time), palette);
+  // The sea is flat, so its triangles can't cover each other and need no sorting.
+  const sea = buildSea(simulation.ticks / TICKS_PER_SECOND, palette.sea);
+  for (const face of sea) drawFace(frame, face, palette);
+  drawIsland(frame, simulation, palette);
 }

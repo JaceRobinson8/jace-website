@@ -1,5 +1,6 @@
 ---
-// A low-resolution canvas, stretched so its pixels show. See src/lib/scene.ts for the drawing.
+// A live Monte Carlo simulation. Each visitor gets their own random seed, but every run
+// converges on the same hidden island. See src/lib/simulation.ts and src/lib/scene.ts.
 ---
 
 <div class="scene">
@@ -7,44 +8,85 @@
     width="320"
     height="150"
     role="img"
-    aria-label="A low-poly drone hovering over a small island"
+    aria-label="Random samples stacking up as blocks until they form a low-poly mountain island"
   ></canvas>
-  <button type="button" hidden>
-    Pause
-  </button>
+  <div class="controls" hidden>
+    <button type="button" data-action="play">
+      Pause
+    </button>
+    <button type="button" data-action="reseed">
+      New seed
+    </button>
+  </div>
+  <dl class="stats" hidden>
+    <div>
+      <dt>Seed</dt>
+      <dd data-stat="seed"></dd>
+    </div>
+    <div>
+      <dt>Samples</dt>
+      <dd data-stat="samples"></dd>
+    </div>
+    <div>
+      <dt title="Total variation distance from the true shape">Error</dt>
+      <dd data-stat="error"></dd>
+    </div>
+  </dl>
 </div>
 
 <script>
   import { createFrame } from '../lib/polygons';
+  import { samplingError } from '../lib/sampling';
   import { DAY, drawScene, NIGHT } from '../lib/scene';
+  import { createSimulation, finish, ISLAND, step, TICKS_PER_SECOND } from '../lib/simulation';
   import { resolveTheme } from '../lib/theme';
 
-  const FRAMES_PER_SECOND = 20;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const dark = matchMedia('(prefers-color-scheme: dark)');
 
-  function startScene(canvas: HTMLCanvasElement, button: HTMLButtonElement) {
+  function newSimulation() {
+    const simulation = createSimulation(Math.floor(Math.random() * 1_000_000));
+    if (reducedMotion.matches) finish(simulation);
+    return simulation;
+  }
+
+  function startScene(scene: HTMLElement, canvas: HTMLCanvasElement) {
     const context = canvas.getContext('2d');
     if (!context) return;
 
     const frame = createFrame(canvas.width, canvas.height);
     const image = new ImageData(frame.pixels, frame.width, frame.height);
-    const dark = matchMedia('(prefers-color-scheme: dark)');
-    let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const playButton = scene.querySelector('[data-action="play"]');
+    let simulation = newSimulation();
+    let playing = !reducedMotion.matches;
     let onScreen = true;
-    let tick = 0;
 
+    const show = (stat: string, text: string) => {
+      const element = scene.querySelector(`[data-stat="${stat}"]`);
+      if (element) element.textContent = text;
+    };
     const draw = () => {
       const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
-      drawScene(frame, tick / FRAMES_PER_SECOND, theme === 'night' ? NIGHT : DAY);
+      drawScene(frame, simulation, theme === 'night' ? NIGHT : DAY);
       context.putImageData(image, 0, 0);
+      show('seed', String(simulation.seed).padStart(6, '0'));
+      show('samples', simulation.tally.total.toLocaleString('en-US'));
+      show('error', `${(samplingError(ISLAND, simulation.tally) * 100).toFixed(1)}%`);
     };
-    const updateButton = () => {
-      button.textContent = playing ? 'Pause' : 'Play';
+    const setPlaying = (value: boolean) => {
+      playing = value;
+      if (playButton) playButton.textContent = playing ? 'Pause' : 'Play';
     };
 
-    button.addEventListener('click', () => {
-      playing = !playing;
-      updateButton();
+    playButton?.addEventListener('click', () => {
+      setPlaying(!playing);
     });
+    scene.querySelector('[data-action="reseed"]')?.addEventListener('click', () => {
+      simulation = newSimulation();
+      setPlaying(!reducedMotion.matches);
+      draw();
+    });
+
     // Redraw when the theme changes, even while paused.
     dark.addEventListener('change', draw);
     new MutationObserver(draw).observe(document.documentElement, {
@@ -56,18 +98,20 @@
 
     setInterval(() => {
       if (!playing || !onScreen || document.hidden) return;
-      tick += 1;
+      step(simulation);
       draw();
-    }, 1000 / FRAMES_PER_SECOND);
+    }, 1000 / TICKS_PER_SECOND);
 
-    updateButton();
-    button.hidden = false;
+    setPlaying(playing);
     draw();
+    scene.querySelectorAll<HTMLElement>('[hidden]').forEach((element) => {
+      element.hidden = false;
+    });
   }
 
-  const canvas = document.querySelector<HTMLCanvasElement>('.scene canvas');
-  const button = document.querySelector<HTMLButtonElement>('.scene button');
-  if (canvas && button) startScene(canvas, button);
+  const scene = document.querySelector<HTMLElement>('.scene');
+  const canvas = scene?.querySelector('canvas');
+  if (scene && canvas) startScene(scene, canvas);
 </script>
 
 <style>
@@ -87,10 +131,52 @@
     image-rendering: pixelated;
   }
 
-  button {
+  .controls {
     position: absolute;
     top: 1rem;
     left: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .stats {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    margin: 0;
+    padding: 0.4rem 0.9rem;
+    background: var(--window-bottom);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.5;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+
+  .stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .stats dt {
+    color: var(--muted);
+  }
+
+  /* Equal-width digits and a fixed width stop the panel jittering as numbers change. */
+  .stats dd {
+    min-width: 5.2em;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .controls[hidden],
+  .stats[hidden] {
+    display: none;
+  }
+
+  button {
     padding: 0.2rem 0.75rem;
     border: 0;
     background: var(--window-bottom);
@@ -114,7 +200,26 @@
     canvas {
       aspect-ratio: 5 / 4;
       object-fit: cover;
-      object-position: 70%;
+      object-position: 50%;
+    }
+
+    .controls {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .controls,
+    .stats {
+      top: 0.75rem;
+    }
+
+    .stats {
+      right: 0.75rem;
+      font-size: 0.75rem;
+    }
+
+    .stats div {
+      gap: 0.5rem;
     }
   }
 
