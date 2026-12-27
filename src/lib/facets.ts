@@ -1,14 +1,10 @@
+import { scatter } from './scatter';
+
 interface Facet {
   /** Corners in the format an SVG `<polygon>` expects. */
   points: string;
   /** Brightness step, from 0 to 3. */
   tone: number;
-}
-
-/** A repeatable stand-in for a random number from 0 to 1, so every build looks the same. */
-function scatter(i: number, j: number): number {
-  const value = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-  return value - Math.floor(value);
 }
 
 /** Cover a rectangle of `columns` × `rows` cells with uneven triangles. */

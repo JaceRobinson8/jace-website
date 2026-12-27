@@ -151,6 +151,33 @@ blockquote {
   margin-bottom: 0;
 }
 
+/* A button, or a link that looks like one, with two corners cut off. */
+.button {
+  --notch: 6px;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  clip-path: polygon(
+    var(--notch) 0,
+    100% 0,
+    100% calc(100% - var(--notch)),
+    calc(100% - var(--notch)) 100%,
+    0 100%,
+    0 var(--notch)
+  );
+  cursor: pointer;
+}
+
+.button:hover,
+.button:focus-visible {
+  background: var(--text);
+  color: var(--window-bottom);
+  outline: none;
+}
+
 .muted {
   color: var(--muted);
 }

@@ -49,6 +49,7 @@ The style is modeled on PlayStation 1 games. Day is a bright theme and night is 
 - **Colors and window frames:** the variables at the top of `src/styles/global.css`.
 - **Home page battle:** `src/lib/battle.ts` holds the rules; edit the `TURNS` table or `FULL_HEALTH` to rebalance the fight. `src/lib/simulation.ts` sets the pace (edit `ROUNDS`), `src/lib/arena.ts` splits the screen into one tile per battle, `src/components/ResultsChart.astro` and `ResultsTable.astro` show the results, `src/lib/models.ts` holds the low-poly characters, `src/lib/scene.ts` the camera, colors and animation, and `src/lib/polygons.ts` draws the triangles.
 - **Panels:** add `class="window"` to any element to give it the beveled frame.
+- **Buttons:** add `class="button"` to a button or link to give it the accent color and cut corners.
 
 ## Where things are
 

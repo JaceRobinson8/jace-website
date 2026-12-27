@@ -24,7 +24,7 @@ import { withBase } from '../lib/paths';
       <h1>{resume.name}</h1>
       <p class="headline">{resume.headline}</p>
       <p>{resume.summary}</p>
-      <a class="action" href={withBase('/resume/')}>
+      <a class="action button" href={withBase('/resume/')}>
         Read the full resume
       </a>
     </div>
@@ -63,20 +63,10 @@ import { withBase } from '../lib/paths';
   }
 
   .action {
+    --notch: 8px;
     display: inline-block;
     padding: 0.5rem 1.25rem;
-    background: var(--accent);
-    color: var(--on-accent);
     font-weight: 700;
-    text-decoration: none;
-    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  }
-
-  .action:hover,
-  .action:focus-visible {
-    background: var(--text);
-    color: var(--window-bottom);
-    outline: none;
   }
 
   @media (max-width: 36rem) {

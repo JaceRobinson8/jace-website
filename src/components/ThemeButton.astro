@@ -2,7 +2,7 @@
 // Switches between day and night. Hidden until its script runs, since it needs JavaScript.
 ---
 
-<button type="button" id="theme-button" hidden>
+<button type="button" id="theme-button" class="button" hidden>
   <span class="icon" aria-hidden="true"></span>
   <span class="label"></span>
 </button>
@@ -52,25 +52,11 @@
     align-items: center;
     gap: 0.4rem;
     padding: 0.2rem 0.7rem;
-    border: 0;
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
     font-size: 0.95rem;
-    font-weight: 600;
-    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
-    cursor: pointer;
   }
 
   button[hidden] {
     display: none;
-  }
-
-  button:hover,
-  button:focus-visible {
-    background: var(--text);
-    color: var(--window-bottom);
-    outline: none;
   }
 
   .icon {

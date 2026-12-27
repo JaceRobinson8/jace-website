@@ -17,6 +17,7 @@ import {
   type Frame,
   type Vec3,
 } from './polygons';
+import { scatter } from './scatter';
 import { TICKS_PER_SECOND, winner, type Showcase } from './simulation';
 
 export interface Palette {
@@ -191,12 +192,6 @@ function tiles(columns: number, rows: number, make: (i: number, j: number) => Fa
   return Array.from({ length: columns * rows }, (_, index) =>
     make(index % columns, Math.floor(index / columns)),
   ).flat();
-}
-
-/** A repeatable stand-in for a random number from 0 to 1. */
-function scatter(i: number, j: number): number {
-  const value = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-  return value - Math.floor(value);
 }
 
 /** A flat square, centered on a point. */
