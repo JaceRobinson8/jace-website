@@ -4,9 +4,11 @@ import { withBase } from '../lib/paths';
 ---
 
 <footer class="window">
-  <span>
+  <div>
     © {new Date().getFullYear()} {resume.name}
-  </span>
+    <br />
+    Site built with AI tools
+  </div>
   <nav aria-label="Elsewhere">
     {resume.links.map(({ label, url }) => (
       <a href={url}>{label}</a>
