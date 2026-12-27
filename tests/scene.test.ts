@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { createArena } from '../src/lib/arena';
 import { createFrame, type Color, type Frame } from '../src/lib/polygons';
-import { DAY, NIGHT } from '../src/lib/scene';
 import { createSimulation, finish, step, winner } from '../src/lib/simulation';
+import { DAY, NIGHT } from '../src/lib/view';
 
 function render(ticks: number, palette = DAY) {
   const frame = createFrame(384, 160);

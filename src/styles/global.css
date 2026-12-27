@@ -11,6 +11,8 @@
   --text-shadow: light-dark(#b4cbe6, #02061c);
   --window-top: light-dark(#fbfdff, #2040a4);
   --window-bottom: light-dark(#dbe9f5, #080f3c);
+  --chart-surface: light-dark(#fbfdff, #0b1230);
+  --chart-grid: light-dark(#d9e3ee, #26315c);
   --bevel: linear-gradient(
     135deg,
     light-dark(#5b8be0, #f4f6fa),

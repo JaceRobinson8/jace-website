@@ -35,7 +35,7 @@ const bars = buildBars(createTally(EXACT.weights.length), EXACT);
   .table {
     margin-top: 4px;
     padding: 0.4rem 1.25rem;
-    background: light-dark(#fbfdff, #0b1230);
+    background: var(--chart-surface);
     font-size: 0.85rem;
     line-height: 1.4;
   }
@@ -59,7 +59,7 @@ const bars = buildBars(createTally(EXACT.weights.length), EXACT);
   th,
   td {
     padding: 0.25rem 0 0.25rem 0.75rem;
-    border-bottom: 1px solid light-dark(#d9e3ee, #26315c);
+    border-bottom: 1px solid var(--chart-grid);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }

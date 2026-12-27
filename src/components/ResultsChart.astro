@@ -54,15 +54,13 @@ const gridLines = Array.from({ length: GRID_LINES }, (_, line) => line / (GRID_L
 
 <style>
   .chart {
-    --surface: light-dark(#fbfdff, #0b1230);
-    --grid: light-dark(#d9e3ee, #26315c);
     --robot: light-dark(#ec4647, #eb6263);
     --party: light-dark(#257de0, #338ced);
     display: flex;
     flex-direction: column;
     min-width: 0;
     padding: 0.75rem 1rem;
-    background: var(--surface);
+    background: var(--chart-surface);
     font-size: 0.85rem;
     line-height: 1.4;
   }
@@ -132,7 +130,7 @@ const gridLines = Array.from({ length: GRID_LINES }, (_, line) => line / (GRID_L
     position: absolute;
     inset: auto 0 calc(var(--position) * 100%);
     height: 1px;
-    background: var(--grid);
+    background: var(--chart-grid);
   }
 
   .grid-line:first-child {
@@ -204,7 +202,7 @@ const gridLines = Array.from({ length: GRID_LINES }, (_, line) => line / (GRID_L
     inset: auto 1px calc(var(--expected, 0) * 100% - 1px);
     height: 2px;
     background: var(--text);
-    box-shadow: 0 0 0 1px var(--surface);
+    box-shadow: 0 0 0 1px var(--chart-surface);
     transition: bottom 0.15s linear;
   }
 
@@ -217,7 +215,7 @@ const gridLines = Array.from({ length: GRID_LINES }, (_, line) => line / (GRID_L
     display: grid;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--line);
-    background: var(--surface);
+    background: var(--chart-surface);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

@@ -3,7 +3,8 @@
 import { FULL_HEALTH, type Health, type Side } from './battle';
 import { drawLabel, drawRect } from './font';
 import { copyInto, createFrame, mix, type Color, type Frame } from './polygons';
-import { createBackdrop, drawScene, scaleOf, type Palette } from './scene';
+import { drawScene } from './scene';
+import { createBackdrop } from './scenery';
 import {
   hasEnded,
   showcaseAt,
@@ -13,6 +14,7 @@ import {
   type Showcase,
   type Simulation,
 } from './simulation';
+import { scaleOf, type Palette } from './view';
 
 const BACKGROUND: Color = [16, 16, 40];
 const WHITE: Color = [255, 255, 255];
