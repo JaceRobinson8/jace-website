@@ -11,7 +11,7 @@ export interface Outcome {
   change: number;
 }
 
-export interface Turn {
+interface Turn {
   actor: Actor;
   outcomes: readonly Outcome[];
 }
@@ -67,7 +67,7 @@ export function isOver({ party, robot }: Health): boolean {
 }
 
 /** Pick what happens on a turn. Turns past the end of the list start the next round. */
-export function rollOutcome(turn: number, random: () => number): Outcome {
+function rollOutcome(turn: number, random: () => number): Outcome {
   const index = turn % TURNS.length;
   const chances = CHANCES[index];
   const outcome = chances && TURNS[index]?.outcomes[sampleCell(chances, random)];
@@ -91,7 +91,7 @@ export function resultBin({ party, robot }: Health): number {
 }
 
 /** One turn: the health beforehand, and what happens next. */
-export interface Moment {
+interface Moment {
   health: Health;
   outcome: Outcome;
 }
@@ -111,11 +111,6 @@ export function playOut(random: () => number): Battle {
     health = applyOutcome(health, outcome);
   }
   return { moments, final: health };
-}
-
-/** Play one battle to the end and return its bar. */
-export function playBattle(random: () => number): number {
-  return resultBin(playOut(random).final);
 }
 
 interface Situation {
@@ -159,7 +154,7 @@ export function exactResults(): Distribution {
   return createDistribution(bins);
 }
 
-export interface Estimate {
+interface Estimate {
   wins: number;
   losses: number;
   /** Share of battles the party won, from 0 to 1. */

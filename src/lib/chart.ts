@@ -48,6 +48,6 @@ export function describeBin(bin: number): string {
   return `${name} wins with ${percent(step)}–${percent(step + 1)}% health left`;
 }
 
-export function formatPercent(value: number, digits = 1): string {
-  return `${(value * 100).toFixed(digits)}%`;
+export function formatPercent(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
 }

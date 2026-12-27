@@ -21,7 +21,7 @@ const MAX_ROWS = 32;
 const MIN_SCENE_SCALE = 0.25;
 const MIN_LABEL_WIDTH = 48;
 
-export interface Grid {
+interface Grid {
   columns: number;
   rows: number;
 }

@@ -5,16 +5,17 @@ import {
   estimateWinChance,
   exactResults,
   FULL_HEALTH,
-  playBattle,
+  playOut,
   resultBin,
   TURNS,
 } from '../src/lib/battle';
-import { createRandom, createTally, record, samplingError } from '../src/lib/sampling';
+import { createRandom, createTally, record } from '../src/lib/sampling';
+import { samplingError } from './helpers';
 
 function simulate(seed: number, battles: number) {
   const random = createRandom(seed);
   const tally = createTally(BINS);
-  for (let i = 0; i < battles; i++) record(tally, playBattle(random));
+  for (let i = 0; i < battles; i++) record(tally, resultBin(playOut(random).final));
   return tally;
 }
 

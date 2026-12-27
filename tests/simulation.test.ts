@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { gridFor } from '../src/lib/arena';
 import { resultBin } from '../src/lib/battle';
-import { samplingError } from '../src/lib/sampling';
 import {
   createSimulation,
   EXACT,
@@ -9,11 +8,11 @@ import {
   hasEnded,
   isFinished,
   LAST_ROUND,
-  MAX_BATTLES,
   step,
   TICKS_PER_SECOND,
   turnsPlayed,
 } from '../src/lib/simulation';
+import { samplingError } from './helpers';
 
 test('each round doubles the battles, and counts one sample for each', () => {
   const simulation = createSimulation(1);
@@ -50,7 +49,7 @@ test('different seeds give different samples', () => {
 test('a finished run is close to the exact answer', () => {
   const simulation = createSimulation(4);
   finish(simulation);
-  expect(simulation.tally.total).toBe(MAX_BATTLES);
+  expect(simulation.tally.total).toBe(2 ** LAST_ROUND);
   expect(samplingError(EXACT, simulation.tally)).toBeLessThan(0.05);
 });
 

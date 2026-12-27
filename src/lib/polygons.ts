@@ -30,7 +30,7 @@ export interface Camera {
   focalLength: number;
 }
 
-export interface ScreenPoint {
+interface ScreenPoint {
   x: number;
   y: number;
   depth: number;

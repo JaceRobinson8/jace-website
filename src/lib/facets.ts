@@ -1,4 +1,4 @@
-export interface Facet {
+interface Facet {
   /** Corners in the format an SVG `<polygon>` expects. */
   points: string;
   /** Brightness step, from 0 to 3. */

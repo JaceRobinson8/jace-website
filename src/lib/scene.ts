@@ -442,7 +442,7 @@ export function drawScene(
   frame: Frame,
   { showcase, ticks }: { showcase: Showcase; ticks: number },
   palette: Palette,
-  backdrop: Frame | null = null,
+  backdrop: Frame | null,
 ): void {
   const angle = backdrop ? 0 : Math.sin((ticks / TICKS_PER_SECOND) * 0.35) * 0.07;
   const view: View = { frame, palette, sway: rotateY(angle) };

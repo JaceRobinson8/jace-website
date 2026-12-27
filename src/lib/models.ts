@@ -72,7 +72,7 @@ interface Tube {
 type Point = readonly [x: number, y: number, z: number];
 
 /** A many-sided rod between any two points. Limbs, hair and tree branches are made of these. */
-export function tube({ from, to, radius, color, sides = 6 }: Tube): Face[] {
+function tube({ from, to, radius, color, sides = 6 }: Tube): Face[] {
   const axis = unit([to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
   // Two directions at right angles to the rod, and to each other.
   const across = unit(cross(Math.abs(axis[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], axis));

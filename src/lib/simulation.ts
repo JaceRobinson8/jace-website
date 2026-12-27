@@ -37,7 +37,6 @@ const ROUNDS = [
 ] as const;
 
 export const LAST_ROUND = ROUNDS.length - 1;
-export const MAX_BATTLES = 2 ** LAST_ROUND;
 
 /** One moment of a battle, ready to draw. */
 export interface Showcase {

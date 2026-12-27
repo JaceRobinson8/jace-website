@@ -5,8 +5,8 @@ import {
   createTally,
   record,
   sampleCell,
-  samplingError,
 } from '../src/lib/sampling';
+import { samplingError } from './helpers';
 
 describe('createRandom', () => {
   const draw = (seed: number) => Array.from({ length: 5 }, createRandom(seed));

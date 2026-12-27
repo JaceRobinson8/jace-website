@@ -28,7 +28,7 @@ const GLYPHS: Record<string, readonly string[]> = {
 
 const OUTLINE: Color = [16, 16, 40];
 
-export interface Label {
+interface Label {
   text: string;
   /** Center of the text. */
   x: number;
