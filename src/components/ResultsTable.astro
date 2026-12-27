@@ -38,6 +38,15 @@ const bars = buildBars(createTally(EXACT.weights.length), EXACT);
     background: var(--chart-surface);
     font-size: 0.85rem;
     line-height: 1.4;
+    /* The bottom of the panel, so its corners are cut to match the frame. */
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 12px),
+      calc(100% - 12px) 100%,
+      12px 100%,
+      0 calc(100% - 12px)
+    );
   }
 
   .table[hidden] {
