@@ -7,7 +7,8 @@ export default getViteConfig({
     include: ['tests/**/*.test.ts'],
     coverage: {
       include: ['src/lib/**/*.ts'],
-      reporter: ['text', 'html'],
+      // CI reads `json-summary` to make the coverage badge.
+      reporter: ['text', 'html', 'json-summary'],
     },
   },
 });

@@ -1,5 +1,8 @@
 # jace-website
 
+[![CI](https://github.com/JaceRobinson8/jace-website/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JaceRobinson8/jace-website/actions/workflows/ci.yml?query=branch%3Amain)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fjacerobinson8.github.io%2Fjace-website%2Fcoverage.json)](https://github.com/JaceRobinson8/jace-website/tree/main/tests)
+
 Personal website with a resume and a blog, built with [Astro](https://docs.astro.build) and hosted on GitHub Pages at <https://jacerobinson8.github.io/jace-website/>.
 
 ## Quick start
@@ -101,7 +104,7 @@ In an `.astro` file, the code between the `---` lines runs at build time, and th
 
 Other useful commands are `npm run lint:fix`, which fixes what ESLint can, and `npm run test:watch`, which reruns tests as you edit.
 
-**When checks run.** Committing lints and formats the staged files. Pushing to `main` or opening a pull request runs everything in GitHub Actions, and `main` is published only if it all passes.
+**When checks run.** Committing lints and formats the staged files. Pushing to `main` or opening a pull request runs everything in GitHub Actions, and `main` is published only if it all passes. Each publish also updates the coverage badge, which shows the share of lines in `src/lib/` that the tests run.
 
 **Types.** As with mypy, types are checked beforehand and ignored at run time. Unlike mypy's default, strict mode is on. `string | undefined` is the counterpart of `str | None`, and `list[0]` includes `undefined` because the list may be empty.
 

@@ -20,6 +20,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run test:coverage
+      # The README's badge reads this file from the live site, by way of shields.io.
+      - name: Make the coverage badge
+        run: |
+          jq '.total.lines.pct | {
+            schemaVersion: 1,
+            label: "coverage",
+            message: "\(floor)%",
+            color: (if . >= 80 then "brightgreen" elif . >= 60 then "yellow" else "red" end)
+          }' coverage/coverage-summary.json > coverage.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-badge
+          path: coverage.json
 
   # Everything below runs only on main, and only if every check passed.
   build:
@@ -28,6 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Files in public/ are published as they are, so this becomes /coverage.json.
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-badge
+          path: public
       - uses: withastro/action@v6
 
   deploy:
