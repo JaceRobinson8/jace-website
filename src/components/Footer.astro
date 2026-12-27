@@ -1,6 +1,5 @@
 ---
 import { resume } from '../data/resume';
-import { withBase } from '../lib/paths';
 ---
 
 <footer class="window">
@@ -13,7 +12,6 @@ import { withBase } from '../lib/paths';
     {resume.links.map(({ label, url }) => (
       <a href={url}>{label}</a>
     ))}
-    <a href={withBase('/rss.xml')}>RSS</a>
   </nav>
 </footer>
 

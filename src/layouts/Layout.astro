@@ -36,12 +36,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:url" content={canonical} />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
-    <link
-      rel="alternate"
-      type="application/rss+xml"
-      title={resume.name}
-      href={withBase('/rss.xml')}
-    />
   </head>
   <body>
     <Backdrop />
