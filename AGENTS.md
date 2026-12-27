@@ -3,10 +3,10 @@
 When starting the dev server, use background mode:
 
 ```
-astro dev --background
+npx astro dev --background
 ```
 
-Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+Manage the background server with `npx astro dev stop`, `npx astro dev status`, and `npx astro dev logs`.
 
 ## Documentation
 
@@ -35,3 +35,5 @@ Run `npm run check` before calling work done. It runs formatting, linting (inclu
 - The repo is public. Do not commit the original CV, a phone number or a street address.
 - Wrap every internal link in `withBase()` from `src/lib/paths.ts`, because the site is served under `/jace-website`.
 - Put logic in `src/lib/` with tests in `tests/`, and keep `.astro` files mostly markup.
+- Put helpers that only tests use in `tests/helpers.ts`, not `src/lib/`. Export a name only if another file or a test imports it.
+- Reuse the `.window` and `.button` classes and the color variables in `src/styles/global.css` before writing new styles.
