@@ -2,7 +2,7 @@
 import { box, buildTree } from './models';
 import { mix, setPixel, type Color, type Face, type Frame, type Vec3 } from './polygons';
 import { scatter } from './scatter';
-import { drawFaces, FULL_SIZE, scaleOf, type Palette, type View } from './view';
+import { COLORS, drawFaces, FULL_SIZE, scaleOf, type View } from './view';
 
 const WHITE: Color = [255, 255, 255];
 const GRASS: Color = [72, 160, 64];
@@ -28,11 +28,11 @@ const PUFFS = [
   [371, 34, 7],
 ] as const;
 
-function drawSky(frame: Frame, palette: Palette, ticks: number): void {
+function drawSky(frame: Frame, ticks: number): void {
   const scale = scaleOf(frame);
   const horizonRow = frame.height / 2 - 4 * scale;
   for (let y = 0; y < frame.height; y++) {
-    const color = mix(palette.skyTop, palette.horizon, Math.min(1, y / horizonRow));
+    const color = mix(COLORS.skyTop, COLORS.horizon, Math.min(1, y / horizonRow));
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, color);
   }
   // Paint every puff's shaded underside before any of the bright tops, so they join up.
@@ -41,9 +41,9 @@ function drawSky(frame: Frame, palette: Palette, ticks: number): void {
     y: frame.height / 2 + (y - FULL_SIZE.height / 2) * scale,
     radius: Math.round(radius * scale),
   }));
-  for (const puff of puffs) drawPuff(frame, { ...puff, y: puff.y + 3 * scale }, palette.cloudShade);
+  for (const puff of puffs) drawPuff(frame, { ...puff, y: puff.y + 3 * scale }, COLORS.cloudShade);
   for (const puff of puffs) {
-    drawPuff(frame, { ...puff, radius: puff.radius - 1 }, palette.cloud);
+    drawPuff(frame, { ...puff, radius: puff.radius - 1 }, COLORS.cloud);
   }
 }
 
@@ -153,7 +153,7 @@ const TREES: Face[][] = [
 
 /** Everything behind the fighters. Each layer is in front of the one before it. */
 export function drawBackdrop(view: View, ticks: number): void {
-  drawSky(view.frame, view.palette, ticks);
+  drawSky(view.frame, ticks);
   drawFaces(view, GROUND);
   drawFaces(view, CLIFFS);
   for (const tree of TREES) drawFaces(view, tree);
@@ -162,7 +162,7 @@ export function drawBackdrop(view: View, ticks: number): void {
 }
 
 /** A backdrop with a still camera, for sharing between many small scenes. */
-export function createBackdrop(frame: Frame, palette: Palette): Frame {
-  drawBackdrop({ frame, palette, sway: (point) => point }, 0);
+export function createBackdrop(frame: Frame): Frame {
+  drawBackdrop({ frame, sway: (point) => point }, 0);
   return frame;
 }

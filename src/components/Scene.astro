@@ -62,7 +62,6 @@ import ResultsTable from './ResultsTable.astro';
   import { formatPercent } from '../lib/chart';
   import { createChart } from '../lib/chartView';
   import { createArena } from '../lib/arena';
-  import { DAY, NIGHT, type Palette } from '../lib/view';
   import {
     createSimulation,
     finish,
@@ -71,10 +70,8 @@ import ResultsTable from './ResultsTable.astro';
     TICKS_PER_SECOND,
     type Simulation,
   } from '../lib/simulation';
-  import { resolveTheme } from '../lib/theme';
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const dark = matchMedia('(prefers-color-scheme: dark)');
   // Matches the layout below: the picture is taller when it sits beside the chart.
   const sideBySide = matchMedia('(min-width: 48rem)');
 
@@ -94,8 +91,8 @@ import ResultsTable from './ResultsTable.astro';
       const frame = createFrame(canvas.width, canvas.height);
       const image = new ImageData(frame.pixels, frame.width, frame.height);
       const drawArena = createArena(frame);
-      return (current: Simulation, palette: Palette) => {
-        drawArena(current, palette);
+      return (current: Simulation) => {
+        drawArena(current);
         context.putImageData(image, 0, 0);
       };
     };
@@ -111,8 +108,7 @@ import ResultsTable from './ResultsTable.astro';
     };
     const drawChart = createChart(scene);
     const draw = () => {
-      const theme = resolveTheme(document.documentElement.dataset.theme, dark.matches);
-      drawPicture(simulation, theme === 'night' ? NIGHT : DAY);
+      drawPicture(simulation);
       drawChart(simulation.tally);
       const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
       show('wins', wins.toLocaleString('en-US'));
@@ -143,14 +139,9 @@ import ResultsTable from './ResultsTable.astro';
       draw();
     });
 
-    // Redraw when the theme changes, even while paused.
-    dark.addEventListener('change', draw);
     sideBySide.addEventListener('change', () => {
       drawPicture = createPicture();
       draw();
-    });
-    new MutationObserver(draw).observe(document.documentElement, {
-      attributeFilter: ['data-theme'],
     });
     new IntersectionObserver(([entry]) => {
       onScreen = entry?.isIntersecting ?? true;

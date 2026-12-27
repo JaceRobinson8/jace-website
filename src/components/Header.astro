@@ -1,7 +1,6 @@
 ---
 import { resume } from '../data/resume';
 import { withBase } from '../lib/paths';
-import ThemeButton from './ThemeButton.astro';
 
 const links = [
   { label: 'Resume', href: withBase('/resume/') },
@@ -21,7 +20,6 @@ const current = Astro.url.pathname;
       </a>
     ))}
   </nav>
-  <ThemeButton />
 </header>
 
 <style>

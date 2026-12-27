@@ -44,10 +44,10 @@ This repo is public, so keep the original CV and private contact details out of 
 
 ## Change the look
 
-The style is modeled on PlayStation 1 games. Day is a bright theme and night is a blue menu theme. Visitors start with whichever matches their device, and the button in the top menu switches and remembers their choice.
+The style is modeled on PlayStation 1 games. It has one bright theme, whatever the visitor's device is set to.
 
 - **Colors and window frames:** the variables at the top of `src/styles/global.css`.
-- **Battle scene colors:** `DAY` and `NIGHT` in `src/lib/view.ts`. The blue and red team colors are also in `src/components/ResultsChart.astro`, as `--party` and `--robot`, so change both together.
+- **Battle scene colors:** `COLORS` in `src/lib/view.ts`. The blue and red team colors are also in `src/components/ResultsChart.astro`, as `--party` and `--robot`, so change both together.
 - **Panels:** add `class="window"` to any element to give it the beveled frame.
 - **Buttons:** add `class="button"` to a button or link to give it the accent color and cut corners.
 

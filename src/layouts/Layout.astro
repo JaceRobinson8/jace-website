@@ -8,7 +8,6 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { resume } from '../data/resume';
 import { withBase } from '../lib/paths';
-import { THEME_KEY } from '../lib/theme';
 import '../styles/global.css';
 
 interface Props {
@@ -27,16 +26,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <!-- Runs before anything is drawn, so a saved theme doesn't flash the other one first. -->
-    <script is:inline define:vars={{ THEME_KEY }}>
-      try {
-        const saved = localStorage.getItem(THEME_KEY);
-        if (saved) document.documentElement.dataset.theme = saved;
-      } catch {
-        // Storage can be blocked; the device's setting still applies.
-      }
-    </script>
+    <meta name="color-scheme" content="light" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

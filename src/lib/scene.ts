@@ -15,7 +15,7 @@ import {
 } from './polygons';
 import { drawBackdrop, STAGE_TOP } from './scenery';
 import { TICKS_PER_SECOND, winner, type Showcase } from './simulation';
-import { cameraFor, drawFaces, scaleOf, type Palette, type View } from './view';
+import { cameraFor, COLORS, drawFaces, scaleOf, type View } from './view';
 
 const WHITE: Color = [255, 255, 255];
 const HEAL: Color = [120, 240, 144];
@@ -170,7 +170,7 @@ function drawHealthBar(view: View, side: Side, health: number): void {
   const outline = { x: x - 1, y: spot.y - 1, width: width + 2, height: height + 2 };
   drawRect(view.frame, outline, [16, 16, 40]);
   const fill = { x, y: spot.y, width: Math.round(width * portion), height };
-  drawRect(view.frame, fill, view.palette[side]);
+  drawRect(view.frame, fill, COLORS[side]);
 }
 
 function drawDamage(view: View, { outcome, health, progress }: Showcase): void {
@@ -189,17 +189,16 @@ function drawDamage(view: View, { outcome, health, progress }: Showcase): void {
 export function drawScene(
   frame: Frame,
   { showcase, ticks }: { showcase: Showcase; ticks: number },
-  palette: Palette,
   backdrop: Frame | null,
 ): void {
   const angle = backdrop ? 0 : Math.sin((ticks / TICKS_PER_SECOND) * 0.35) * 0.07;
-  const view: View = { frame, palette, sway: rotateY(angle) };
+  const view: View = { frame, sway: rotateY(angle) };
   if (backdrop) copyInto(frame, backdrop, 0, 0);
   else drawBackdrop(view, ticks);
 
   // Bathe the scene in the winner's color, leaving the fighters as they are.
   const side = winner(showcase.health);
-  if (side) tint(frame, palette[side], 0.7);
+  if (side) tint(frame, COLORS[side], 0.7);
 
   for (const actor of DRAW_ORDER) drawFaces(view, buildShadow(actor));
   for (const actor of DRAW_ORDER) drawFaces(view, buildActor(actor, showcase, ticks));

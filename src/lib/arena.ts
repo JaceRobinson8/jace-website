@@ -14,7 +14,7 @@ import {
   type Showcase,
   type Simulation,
 } from './simulation';
-import { scaleOf, type Palette } from './view';
+import { COLORS, scaleOf } from './view';
 
 const BACKGROUND: Color = [16, 16, 40];
 const WHITE: Color = [255, 255, 255];
@@ -57,39 +57,34 @@ interface Tile extends Size {
 interface Painted {
   simulation: Simulation;
   round: number;
-  palette: Palette;
   done: Set<number>;
   backdrop: Frame | null;
 }
 
 /** Returns a function that draws the current moment of a simulation onto `frame`. */
-export function createArena(frame: Frame): (simulation: Simulation, palette: Palette) => void {
+export function createArena(frame: Frame): (simulation: Simulation) => void {
   let painted: Painted | null = null;
 
-  return (simulation, palette) => {
-    if (!painted || !isCurrent(painted, simulation, palette)) {
-      painted = startPainting(frame, simulation, palette);
+  return (simulation) => {
+    if (!painted || !isCurrent(painted, simulation)) {
+      painted = startPainting(frame, simulation);
     }
     drawTiles(frame, simulation, painted);
   };
 }
 
-function isCurrent(painted: Painted, simulation: Simulation, palette: Palette): boolean {
-  return (
-    painted.simulation === simulation &&
-    painted.round === simulation.round &&
-    painted.palette === palette
-  );
+function isCurrent(painted: Painted, simulation: Simulation): boolean {
+  return painted.simulation === simulation && painted.round === simulation.round;
 }
 
-function startPainting(frame: Frame, simulation: Simulation, palette: Palette): Painted {
+function startPainting(frame: Frame, simulation: Simulation): Painted {
   const { round } = simulation;
   const { width, height } = tileAt(frame, gridFor(round, frame), 0);
   // A single battle has a moving camera, so its backdrop can't be reused.
   const isStill = round > 0 && hasScene({ width, height });
-  const backdrop = isStill ? createBackdrop(createFrame(width, height), palette) : null;
+  const backdrop = isStill ? createBackdrop(createFrame(width, height)) : null;
   drawRect(frame, { x: 0, y: 0, width: frame.width, height: frame.height }, BACKGROUND);
-  return { simulation, round, palette, done: new Set(), backdrop };
+  return { simulation, round, done: new Set(), backdrop };
 }
 
 function tileAt(frame: Frame, { columns, rows }: Grid, index: number): Tile {
@@ -127,16 +122,16 @@ function drawTiles(frame: Frame, simulation: Simulation, painted: Painted): void
 
 function drawTile(frame: Frame, tile: Tile, showcase: Showcase, painted: Painted): void {
   if (hasScene(tile)) drawSceneTile(frame, tile, showcase, painted);
-  else drawMeter(frame, tile, showcase.health, painted.palette);
+  else drawMeter(frame, tile, showcase.health);
 
   const side = winner(showcase.health);
   if (side && tile.width >= MIN_LABEL_WIDTH) labelWinner(frame, tile, side);
 }
 
 function drawSceneTile(frame: Frame, tile: Tile, showcase: Showcase, painted: Painted): void {
-  const { palette, backdrop, simulation } = painted;
+  const { backdrop, simulation } = painted;
   const small = createFrame(tile.width, tile.height);
-  drawScene(small, { showcase, ticks: simulation.ticks }, palette, backdrop);
+  drawScene(small, { showcase, ticks: simulation.ticks }, backdrop);
   copyInto(frame, small, tile.x, tile.y);
   if (!backdrop) return;
   // Lines between the tiles.
@@ -146,20 +141,20 @@ function drawSceneTile(frame: Frame, tile: Tile, showcase: Showcase, painted: Pa
 }
 
 /** Blue pushes in from the left and red from the right. The winner takes the whole tile. */
-function drawMeter(frame: Frame, tile: Tile, health: Health, palette: Palette): void {
+function drawMeter(frame: Frame, tile: Tile, health: Health): void {
   const width = tile.width - 1;
   const area = { x: tile.x, y: tile.y, width, height: tile.height - 1 };
   const side = winner(health);
   if (side) {
-    drawRect(frame, area, palette[side]);
+    drawRect(frame, area, COLORS[side]);
     return;
   }
   const party = Math.round((health.party / FULL_HEALTH.party) * (width / 2));
   const robot = Math.round((health.robot / FULL_HEALTH.robot) * (width / 2));
   const dim = (color: Color) => mix(color, BACKGROUND, 0.5);
   drawRect(frame, area, BACKGROUND);
-  drawRect(frame, { ...area, width: party }, dim(palette.party));
-  drawRect(frame, { ...area, x: tile.x + width - robot, width: robot }, dim(palette.robot));
+  drawRect(frame, { ...area, width: party }, dim(COLORS.party));
+  drawRect(frame, { ...area, x: tile.x + width - robot, width: robot }, dim(COLORS.robot));
 }
 
 function labelWinner(frame: Frame, tile: Tile, side: Side): void {
