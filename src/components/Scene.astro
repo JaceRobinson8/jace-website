@@ -5,10 +5,10 @@
 // for the drawing. The text that floats above the battles is in src/lib/caption.ts.
 import ResultsChart from './ResultsChart.astro';
 import ResultsTable from './ResultsTable.astro';
-import { CAPTIONS } from '../lib/caption';
+import { CAPTIONS, FINALE } from '../lib/caption';
 
 // Screen readers can't see text drawn on a canvas, so it is repeated in the description.
-const explanation = CAPTIONS.map(({ lines }) => lines.join(' ')).join(' ');
+const explanation = [...CAPTIONS, FINALE].map(({ lines }) => lines.join(' ')).join(' ');
 const description = `Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins. ${explanation}`;
 ---
 
@@ -40,7 +40,7 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
         <dd data-stat="chance"></dd>
       </div>
       <div>
-        <dt title="95% confidence interval">Margin</dt>
+        <dt title="95% confidence interval">Margin of error</dt>
         <dd data-stat="margin"></dd>
       </div>
       <div>

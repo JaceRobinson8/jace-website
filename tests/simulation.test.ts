@@ -53,11 +53,11 @@ test('a finished run is close to the exact answer', () => {
   expect(samplingError(EXACT, simulation.tally)).toBeLessThan(0.05);
 });
 
-test('a run takes about a minute at most', () => {
+test('a run takes about half a minute', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     const simulation = createSimulation(seed);
     finish(simulation);
-    expect(simulation.ticks / TICKS_PER_SECOND).toBeLessThan(65);
+    expect(simulation.ticks / TICKS_PER_SECOND).toBeLessThan(35);
   }
 });
 

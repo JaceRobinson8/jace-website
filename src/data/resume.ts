@@ -56,7 +56,7 @@ export const resume: Resume = {
   headline: 'Lead Solutions Engineer at Tenet3',
   location: 'Dayton, OH, USA',
   summary:
-    'Data scientist and Python developer with 8+ years of experience building software tools for complex problems. Proven track record leading technical teams and translating complex problems into production-ready Python systems — from computer vision pipelines and LLM-powered document analysis to Monte Carlo simulations and optimization platforms.',
+    'Data scientist and Python developer with 8+ years of experience building software tools. Proven track record leading technical teams and translating complex problems into production-ready Python systems — from computer vision pipelines and LLM-powered document analysis to Monte Carlo simulations and optimization platforms.',
   links: [
     { label: 'GitHub', url: 'https://github.com/JaceRobinson8' },
     { label: 'LinkedIn', url: 'https://www.linkedin.com/in/jace-robinson-2143b5137/' },
