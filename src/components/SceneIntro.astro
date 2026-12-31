@@ -1,8 +1,12 @@
 ---
 // Explains what the simulation below is for, in the few seconds before it starts.
+// The narrator says it.
+import Dialogue from './Dialogue.astro';
+import Narrator from './Narrator.astro';
 ---
 
-<section class="purpose window" aria-label="Decision making under uncertainty">
+<Dialogue class="purpose">
+  <Narrator slot="portrait" />
   <p class="hook">
     A <strong class="robot">giant robot</strong> rises to block the path: do you{' '}
     <strong class="fight">fight</strong> or <strong class="retreat">turn back</strong>?
@@ -10,7 +14,7 @@
   <p>
     Statistics can't predict one battle, but it can <strong>tell you the odds</strong>.
   </p>
-</section>
+</Dialogue>
 
 <style>
   .purpose {
@@ -18,7 +22,7 @@
   }
 
   p {
-    margin-block: 0.75rem;
+    margin-block: 0.5rem;
   }
 
   /* Set apart, like the text a game master reads aloud. */

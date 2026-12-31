@@ -58,11 +58,15 @@ export interface View {
   frame: Frame;
   /** Turns the whole world a little, to show off that it is 3D. */
   sway: (point: Vec3) => Vec3;
+  /** Defaults to the camera that watches the battle. */
+  camera?: Camera;
 }
 
 /** Draw faces from far to near, so that closer ones cover the ones behind them. */
-export function drawFaces({ frame, sway }: View, faces: readonly Face[]): void {
-  const camera = cameraFor(frame);
+export function drawFaces(
+  { frame, sway, camera = cameraFor(frame) }: View,
+  faces: readonly Face[],
+): void {
   const visible = transform(faces, sway).flatMap((face) => {
     const [a, b, c] = face.points.map((point) => project(point, camera, frame));
     if (!a || !b || !c) return [];

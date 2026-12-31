@@ -1,0 +1,103 @@
+---
+// A character's portrait beside a speech bubble, like a conversation in a PlayStation 1 game.
+// The picture goes in the "portrait" slot, and everything else between the tags is what they say:
+// <Dialogue><Narrator slot="portrait" /><p>Hello!</p></Dialogue>
+interface Props {
+  class?: string;
+}
+
+// `rest` carries the marker Astro uses to apply the parent's own styles to this component.
+const { class: className, ...rest } = Astro.props;
+---
+
+<section class:list={['dialogue', className]} {...rest}>
+  <div class="portrait">
+    <slot name="portrait" />
+  </div>
+  <div class="bubble">
+    <slot />
+  </div>
+</section>
+
+<style>
+  .dialogue {
+    --portrait-width: 12rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .portrait {
+    flex: none;
+    width: var(--portrait-width);
+    overflow: hidden;
+    border: 4px solid transparent;
+    border-radius: 50%;
+    background: var(--bevel) border-box;
+  }
+
+  .bubble {
+    --tail: 1.5rem;
+    position: relative;
+    isolation: isolate;
+    flex: 1;
+    min-width: 0;
+    padding: 1.25rem 1.5rem;
+    padding-left: calc(1.5rem + var(--tail));
+  }
+
+  .bubble > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .bubble > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  /* The outline, and the paper on top of it: a box with cut corners and a tail on its left. */
+  .bubble::before,
+  .bubble::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bevel);
+    clip-path: polygon(
+      calc(var(--tail) + 12px) 0,
+      calc(100% - 12px) 0,
+      100% 12px,
+      100% calc(100% - 12px),
+      calc(100% - 12px) 100%,
+      calc(var(--tail) + 12px) 100%,
+      var(--tail) calc(100% - 12px),
+      var(--tail) calc(50% + 14px),
+      0 50%,
+      var(--tail) calc(50% - 14px),
+      var(--tail) 12px
+    );
+  }
+
+  .bubble::after {
+    inset: 4px;
+    background: linear-gradient(160deg, var(--window-top), var(--window-bottom));
+  }
+
+  @media (max-width: 36rem) {
+    .dialogue {
+      --portrait-width: 6rem;
+    }
+
+    .bubble {
+      --tail: 0.9rem;
+      padding: 0.9rem;
+      padding-left: calc(0.9rem + var(--tail));
+    }
+  }
+
+  @media print {
+    .bubble::before,
+    .bubble::after {
+      display: none;
+    }
+  }
+</style>

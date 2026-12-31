@@ -52,6 +52,7 @@ The style is modeled on PlayStation 1 games. It has one bright theme, whatever t
 - **Colors and window frames:** the variables at the top of `src/styles/global.css`.
 - **Battle scene colors:** `COLORS` in `src/lib/view.ts`. The blue and red team colors are also in `src/components/ResultsChart.astro`, as `--party` and `--robot`, so change both together.
 - **Panels:** add `class="window"` to any element to give it the beveled frame.
+- **Speech bubbles:** wrap text in `src/components/Dialogue.astro`, which puts a character's portrait beside it. The narrator is a 3D model in `src/lib/narrator.ts`, shown by `src/components/Narrator.astro`.
 - **Buttons:** add `class="button"` to a button or link to give it the accent color and cut corners.
 
 The home page battle is spread over these files. To rebalance the fight, edit the `TURNS` table or `FULL_HEALTH` in `battle.ts`. To change the pace, edit `ROUNDS` in `simulation.ts`.

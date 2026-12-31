@@ -1,0 +1,47 @@
+---
+// The narrator's portrait, drawn live in 3D. The model is in src/lib/narrator.ts.
+---
+
+<canvas
+  class="narrator"
+  width="120"
+  height="100"
+  role="img"
+  aria-label="The narrator: a smiling yellow toy brick figure, waving"
+></canvas>
+
+<script>
+  import { drawNarrator } from '../lib/narrator';
+  import { createFrame } from '../lib/polygons';
+
+  const FRAMES_PER_SECOND = 15;
+
+  const canvas = document.querySelector<HTMLCanvasElement>('.narrator');
+  const context = canvas?.getContext('2d');
+  if (canvas && context) {
+    const frame = createFrame(canvas.width, canvas.height);
+    const image = new ImageData(frame.pixels, frame.width, frame.height);
+    const draw = (seconds: number) => {
+      drawNarrator(frame, seconds);
+      context.putImageData(image, 0, 0);
+    };
+    draw(0);
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let ticks = 0;
+    setInterval(() => {
+      if (document.hidden || reducedMotion.matches) return;
+      ticks += 1;
+      draw(ticks / FRAMES_PER_SECOND);
+    }, 1000 / FRAMES_PER_SECOND);
+  }
+</script>
+
+<style>
+  canvas {
+    display: block;
+    width: 100%;
+    background: linear-gradient(#f4f8e4, #6fb0dc);
+    image-rendering: pixelated;
+  }
+</style>
