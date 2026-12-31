@@ -14,18 +14,13 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
 
 <div class="scene">
   <div class="views">
-    <div class="picture">
-      <canvas width="384" height="160" role="img" aria-label={description}></canvas>
-      <button type="button" class="start button" data-action="start" hidden>
-        Start the simulation
-      </button>
-    </div>
+    <canvas width="384" height="160" role="img" aria-label={description}></canvas>
     <ResultsChart />
   </div>
   <div class="menu" hidden>
     <div class="controls">
       <button type="button" class="button" data-action="play">
-        Start
+        Pause
       </button>
       <button type="button" class="button" data-action="reseed">
         New battle
@@ -67,7 +62,7 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
   import { formatPercent } from '../lib/chart';
   import { createChart } from '../lib/chartView';
   import { createArena } from '../lib/arena';
-  import { drawCaption } from '../lib/caption';
+  import { drawCaption, drawCountdown } from '../lib/caption';
   import {
     createSimulation,
     finish,
@@ -80,6 +75,9 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Matches the layout below: the picture is taller when it sits beside the chart.
   const sideBySide = matchMedia('(min-width: 48rem)');
+
+  /** Time to read the introduction before the first battle begins. */
+  const START_DELAY_SECONDS = 3;
 
   function newSimulation() {
     const simulation = createSimulation(Math.floor(Math.random() * 1_000_000));
@@ -99,19 +97,20 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
       // Finished battles are only drawn once, so the caption can't be drawn on top of them here.
       const battles = createFrame(canvas.width, canvas.height);
       const drawArena = createArena(battles);
-      return (current: Simulation) => {
+      return (current: Simulation, countdown: number) => {
         drawArena(current);
         copyInto(frame, battles, 0, 0);
         drawCaption(frame, current);
+        drawCountdown(frame, countdown);
         context.putImageData(image, 0, 0);
       };
     };
     let drawPicture = createPicture();
-    const playButton = scene.querySelector<HTMLElement>('[data-action="play"]');
-    const startButton = scene.querySelector<HTMLElement>('[data-action="start"]');
+    const playButton = scene.querySelector('[data-action="play"]');
     let simulation = newSimulation();
-    // Wait for the visitor, so that they can read the introduction first.
-    let playing = false;
+    let playing = !reducedMotion.matches;
+    // Counts down only while the scene is on screen.
+    let ticksUntilStart = playing ? START_DELAY_SECONDS * TICKS_PER_SECOND : 0;
     let onScreen = true;
 
     const show = (stat: string, text: string) => {
@@ -120,7 +119,7 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
     };
     const drawChart = createChart(scene);
     const draw = () => {
-      drawPicture(simulation);
+      drawPicture(simulation, Math.ceil(ticksUntilStart / TICKS_PER_SECOND));
       drawChart(simulation.tally);
       const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
       show('wins', wins.toLocaleString('en-US'));
@@ -130,25 +129,14 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
       show('battles', (wins + losses).toLocaleString('en-US'));
       show('seed', String(simulation.seed).padStart(6, '0'));
     };
-    const playLabel = () => {
-      if (isFinished(simulation)) return 'Replay';
-      if (playing) return 'Pause';
-      return simulation.ticks === 0 ? 'Start' : 'Play';
-    };
     const setPlaying = (value: boolean) => {
       playing = value;
-      const label = playLabel();
+      const label = isFinished(simulation) ? 'Replay' : playing ? 'Pause' : 'Play';
       if (playButton) playButton.textContent = label;
-      if (startButton) startButton.hidden = label !== 'Start';
     };
 
-    startButton?.addEventListener('click', () => {
-      setPlaying(true);
-      // This button has just disappeared, so hand keyboard users over to the one that pauses.
-      playButton?.focus({ preventScroll: true });
-    });
-
     playButton?.addEventListener('click', () => {
+      ticksUntilStart = 0;
       if (isFinished(simulation)) {
         simulation = createSimulation(simulation.seed);
         setPlaying(true);
@@ -156,8 +144,10 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
         return;
       }
       setPlaying(!playing);
+      draw();
     });
     scene.querySelector('[data-action="reseed"]')?.addEventListener('click', () => {
+      ticksUntilStart = 0;
       simulation = newSimulation();
       setPlaying(!reducedMotion.matches);
       draw();
@@ -173,6 +163,12 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
 
     setInterval(() => {
       if (!playing || !onScreen || document.hidden) return;
+      if (ticksUntilStart > 0) {
+        ticksUntilStart -= 1;
+        // Only the number changes, once a second.
+        if (ticksUntilStart % TICKS_PER_SECOND === 0) draw();
+        return;
+      }
       step(simulation);
       if (isFinished(simulation)) setPlaying(false);
       draw();
@@ -200,20 +196,6 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
   .views {
     display: grid;
     gap: 4px;
-  }
-
-  .picture {
-    position: relative;
-  }
-
-  /* On the grass, below the fighters' feet. */
-  .start {
-    position: absolute;
-    bottom: 6%;
-    left: 50%;
-    padding: 0.4rem 1.25rem;
-    font-size: 1rem;
-    transform: translateX(-50%);
   }
 
   canvas {

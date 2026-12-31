@@ -36,13 +36,24 @@ const SCALE = 2;
 const LINE_HEIGHT = 12;
 const LETTERS_PER_TICK = 1.5;
 
+/** On phones, this leaves just enough room for two lines above the party's health bar. */
+const topOf = (frame: Frame) => frame.height * 0.1 - 14;
+
+/** Count down to the first battle, with a big number between the two sides. */
+export function drawCountdown(frame: Frame, seconds: number): void {
+  if (seconds <= 0) return;
+  const text = 'THE BATTLE BEGINS IN';
+  drawLabel(frame, { text, x: frame.width * 0.3, y: topOf(frame), color: COLOR, scale: SCALE });
+  const middle = { x: frame.width * 0.49, y: frame.height / 2 - 20 };
+  drawLabel(frame, { text: String(seconds), ...middle, color: COLOR, scale: 7 });
+}
+
 /** Draw the caption for this moment, if there is one. It is typed out one letter at a time. */
 export function drawCaption(frame: Frame, { round, elapsed, ticks }: Simulation): void {
   const caption = CAPTIONS.find(({ rounds: [first, last] }) => round >= first && round <= last);
   if (!caption) return;
 
-  // On phones, two lines only just fit above the party's health bar.
-  const top = frame.height * 0.1 - 14 + Math.sin(ticks * 0.12);
+  const top = topOf(frame) + Math.sin(ticks * 0.12);
   let letters = round === caption.rounds[0] ? Math.floor(elapsed * LETTERS_PER_TICK) : Infinity;
   caption.lines.forEach((line, index) => {
     // Padding keeps the letters in place while the rest of the line appears.

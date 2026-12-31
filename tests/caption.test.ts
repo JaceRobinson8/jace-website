@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CAPTIONS, drawCaption } from '../src/lib/caption';
+import { CAPTIONS, drawCaption, drawCountdown } from '../src/lib/caption';
 import { drawLabel } from '../src/lib/font';
 import { createFrame, type Frame } from '../src/lib/polygons';
 import { createSimulation, finish, step } from '../src/lib/simulation';
@@ -45,4 +45,14 @@ test('captions are typed out, and gone by the end', () => {
   finish(simulation);
   drawCaption(frame, simulation);
   expect(paintedPixels(frame)).toBe(0);
+});
+
+test('the countdown shows a different number each second, then disappears', () => {
+  const pictures = [3, 2, 1, 0].map((seconds) => {
+    const frame = createFrame(384, 160);
+    drawCountdown(frame, seconds);
+    return frame;
+  });
+  expect(new Set(pictures.map(({ pixels }) => pixels.join())).size).toBe(4);
+  expect(pictures.map(paintedPixels).at(-1)).toBe(0);
 });
