@@ -21,19 +21,19 @@ const TICKS_PER_TURN = 8;
 
 /** For each round, the longest its battles may take and the pause afterward, in ticks. */
 const ROUNDS = [
-  { battle: 160, pause: 36 },
-  { battle: 120, pause: 28 },
-  { battle: 100, pause: 22 },
-  { battle: 80, pause: 18 },
-  { battle: 80, pause: 14 },
-  { battle: 60, pause: 10 },
-  { battle: 50, pause: 8 },
+  { battle: 112, pause: 28 },
+  { battle: 72, pause: 18 },
+  { battle: 56, pause: 14 },
+  { battle: 48, pause: 10 },
   { battle: 40, pause: 8 },
-  { battle: 30, pause: 8 },
-  { battle: 30, pause: 8 },
-  { battle: 30, pause: 8 },
-  { battle: 30, pause: 8 },
-  { battle: 30, pause: 0 },
+  { battle: 34, pause: 8 },
+  { battle: 28, pause: 6 },
+  { battle: 22, pause: 6 },
+  { battle: 18, pause: 4 },
+  { battle: 18, pause: 4 },
+  { battle: 18, pause: 4 },
+  { battle: 18, pause: 4 },
+  { battle: 24, pause: 0 },
 ] as const;
 
 export const LAST_ROUND = ROUNDS.length - 1;

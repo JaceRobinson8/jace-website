@@ -2,19 +2,19 @@
 // A live Monte Carlo simulation: how often does the party beat the robot? Each visitor gets
 // their own random seed, but every run converges on the same answer.
 // See src/lib/battle.ts for the rules, src/lib/simulation.ts for the pace, and src/lib/arena.ts
-// for the drawing.
+// for the drawing. The text that floats above the battles is in src/lib/caption.ts.
 import ResultsChart from './ResultsChart.astro';
 import ResultsTable from './ResultsTable.astro';
+import { CAPTIONS, FINALE } from '../lib/caption';
+
+// Screen readers can't see text drawn on a canvas, so it is repeated in the description.
+const explanation = [...CAPTIONS, FINALE].map(({ lines }) => lines.join(' ')).join(' ');
+const description = `Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins. ${explanation}`;
 ---
 
 <div class="scene">
   <div class="views">
-    <canvas
-      width="384"
-      height="160"
-      role="img"
-      aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
-    ></canvas>
+    <canvas width="384" height="160" role="img" aria-label={description}></canvas>
     <ResultsChart />
   </div>
   <div class="menu" hidden>
@@ -23,7 +23,7 @@ import ResultsTable from './ResultsTable.astro';
         Pause
       </button>
       <button type="button" class="button" data-action="reseed">
-        New seed
+        New battle
       </button>
     </div>
     <dl class="stats">
@@ -40,7 +40,7 @@ import ResultsTable from './ResultsTable.astro';
         <dd data-stat="chance"></dd>
       </div>
       <div>
-        <dt title="95% confidence interval">Margin</dt>
+        <dt title="95% confidence interval">Margin of error</dt>
         <dd data-stat="margin"></dd>
       </div>
       <div>
@@ -57,11 +57,12 @@ import ResultsTable from './ResultsTable.astro';
 </div>
 
 <script>
-  import { createFrame } from '../lib/polygons';
+  import { copyInto, createFrame } from '../lib/polygons';
   import { estimateWinChance } from '../lib/battle';
   import { formatPercent } from '../lib/chart';
   import { createChart } from '../lib/chartView';
   import { createArena } from '../lib/arena';
+  import { drawCaption, drawCountdown } from '../lib/caption';
   import {
     createSimulation,
     finish,
@@ -74,6 +75,9 @@ import ResultsTable from './ResultsTable.astro';
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Matches the layout below: the picture is taller when it sits beside the chart.
   const sideBySide = matchMedia('(min-width: 48rem)');
+
+  /** Time to read the introduction before the first battle begins. */
+  const START_DELAY_SECONDS = 3;
 
   function newSimulation() {
     const simulation = createSimulation(Math.floor(Math.random() * 1_000_000));
@@ -90,9 +94,14 @@ import ResultsTable from './ResultsTable.astro';
       canvas.height = sideBySide.matches ? 256 : 160;
       const frame = createFrame(canvas.width, canvas.height);
       const image = new ImageData(frame.pixels, frame.width, frame.height);
-      const drawArena = createArena(frame);
-      return (current: Simulation) => {
+      // Finished battles are only drawn once, so the caption can't be drawn on top of them here.
+      const battles = createFrame(canvas.width, canvas.height);
+      const drawArena = createArena(battles);
+      return (current: Simulation, countdown: number) => {
         drawArena(current);
+        copyInto(frame, battles, 0, 0);
+        drawCaption(frame, current);
+        drawCountdown(frame, countdown);
         context.putImageData(image, 0, 0);
       };
     };
@@ -100,6 +109,8 @@ import ResultsTable from './ResultsTable.astro';
     const playButton = scene.querySelector('[data-action="play"]');
     let simulation = newSimulation();
     let playing = !reducedMotion.matches;
+    // Counts down only while the scene is on screen.
+    let ticksUntilStart = playing ? START_DELAY_SECONDS * TICKS_PER_SECOND : 0;
     let onScreen = true;
 
     const show = (stat: string, text: string) => {
@@ -108,7 +119,7 @@ import ResultsTable from './ResultsTable.astro';
     };
     const drawChart = createChart(scene);
     const draw = () => {
-      drawPicture(simulation);
+      drawPicture(simulation, Math.ceil(ticksUntilStart / TICKS_PER_SECOND));
       drawChart(simulation.tally);
       const { wins, losses, chance, margin } = estimateWinChance(simulation.tally.counts);
       show('wins', wins.toLocaleString('en-US'));
@@ -125,6 +136,7 @@ import ResultsTable from './ResultsTable.astro';
     };
 
     playButton?.addEventListener('click', () => {
+      ticksUntilStart = 0;
       if (isFinished(simulation)) {
         simulation = createSimulation(simulation.seed);
         setPlaying(true);
@@ -132,8 +144,10 @@ import ResultsTable from './ResultsTable.astro';
         return;
       }
       setPlaying(!playing);
+      draw();
     });
     scene.querySelector('[data-action="reseed"]')?.addEventListener('click', () => {
+      ticksUntilStart = 0;
       simulation = newSimulation();
       setPlaying(!reducedMotion.matches);
       draw();
@@ -149,6 +163,12 @@ import ResultsTable from './ResultsTable.astro';
 
     setInterval(() => {
       if (!playing || !onScreen || document.hidden) return;
+      if (ticksUntilStart > 0) {
+        ticksUntilStart -= 1;
+        // Only the number changes, once a second.
+        if (ticksUntilStart % TICKS_PER_SECOND === 0) draw();
+        return;
+      }
       step(simulation);
       if (isFinished(simulation)) setPlaying(false);
       draw();

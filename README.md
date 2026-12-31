@@ -61,6 +61,7 @@ The home page battle is spread over these files. To rebalance the fight, edit th
 | `src/lib/battle.ts`                 | The rules, and the exact chance of each result           |
 | `src/lib/simulation.ts`             | Plays the battles in rounds, and sets the pace           |
 | `src/lib/arena.ts`                  | Splits the screen into one tile per battle               |
+| `src/lib/caption.ts`                | The text that floats above the battles                   |
 | `src/lib/scene.ts`                  | Animates and draws the fighters                          |
 | `src/lib/scenery.ts`                | Draws the landscape                                      |
 | `src/lib/view.ts`                   | The camera, light and scene colors                       |

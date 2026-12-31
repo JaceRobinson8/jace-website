@@ -1,0 +1,50 @@
+---
+// Explains what the simulation below is for, in the few seconds before it starts.
+---
+
+<section class="purpose window" aria-label="Decision making under uncertainty">
+  <p class="hook">
+    A <strong class="robot">giant robot</strong> rises to block the path: do you{' '}
+    <strong class="fight">fight</strong> or <strong class="retreat">turn back</strong>?
+  </p>
+  <p>
+    Statistics can't predict one battle, but it can <strong>tell you the odds</strong>.
+  </p>
+</section>
+
+<style>
+  .purpose {
+    margin-bottom: 1rem;
+  }
+
+  p {
+    margin-block: 0.75rem;
+  }
+
+  /* Set apart, like the text a game master reads aloud. */
+  .hook {
+    font-size: 1.35rem;
+    font-style: italic;
+    line-height: 1.5;
+  }
+
+  /* Red and blue match the teams in the battle, but darker so that they are easy to read. */
+  .robot {
+    color: #c62a2c;
+  }
+
+  .fight {
+    color: var(--accent);
+  }
+
+  .retreat {
+    color: #a85400;
+  }
+
+  /* The simulation isn't printed either. */
+  @media print {
+    .purpose {
+      display: none;
+    }
+  }
+</style>

@@ -128,16 +128,23 @@ function merge(situations: readonly Situation[]): Situation[] {
   return [...merged.values()];
 }
 
+/** Stop once the chance that a battle is still going falls below this. */
+const NEGLIGIBLE = 1e-12;
+/** A limit in case the rules are changed so that battles can go on forever. */
+const MAX_TURNS = 2000;
+
 /**
  * Work out the exact chance of each bar, with no random numbers. Track the probability of
- * every possible pair of health values, and push it forward one turn at a time.
+ * every possible pair of health values, and push it forward one turn at a time. This runs while
+ * the home page loads, so it stops as soon as more turns would make no visible difference.
  */
 export function exactResults(): Distribution {
   const bins = Array.from({ length: BINS }, () => 0);
   let ongoing: Situation[] = [{ health: FULL_HEALTH, chance: 1 }];
 
-  // Each battle is almost certainly over long before this many turns.
-  for (let turn = 0; turn < 2000 && ongoing.length > 0; turn++) {
+  let unfinished = 1;
+
+  for (let turn = 0; turn < MAX_TURNS && unfinished > NEGLIGIBLE; turn++) {
     const outcomes = TURNS[turn % TURNS.length]?.outcomes ?? [];
     const next = ongoing.flatMap(({ health, chance }) =>
       outcomes.map((outcome) => ({
@@ -150,6 +157,7 @@ export function exactResults(): Distribution {
       bins[bin] = (bins[bin] ?? 0) + chance;
     }
     ongoing = merge(next.filter((situation) => !isOver(situation.health)));
+    unfinished = ongoing.reduce((total, { chance }) => total + chance, 0);
   }
   return createDistribution(bins);
 }
