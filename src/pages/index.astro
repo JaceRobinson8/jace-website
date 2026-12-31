@@ -2,12 +2,14 @@
 import { Image } from 'astro:assets';
 import headshot from '../assets/headshot.jpeg';
 import Scene from '../components/Scene.astro';
+import SceneIntro from '../components/SceneIntro.astro';
 import { resume } from '../data/resume';
 import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/paths';
 ---
 
 <Layout>
+  <SceneIntro />
   <Scene />
   <section class="intro window">
     <div class="portrait">

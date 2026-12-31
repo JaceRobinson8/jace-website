@@ -9,18 +9,23 @@ import ResultsTable from './ResultsTable.astro';
 
 <div class="scene">
   <div class="views">
-    <canvas
-      width="384"
-      height="160"
-      role="img"
-      aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
-    ></canvas>
+    <div class="picture">
+      <canvas
+        width="384"
+        height="160"
+        role="img"
+        aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
+      ></canvas>
+      <button type="button" class="start button" data-action="start" hidden>
+        Start the simulation
+      </button>
+    </div>
     <ResultsChart />
   </div>
   <div class="menu" hidden>
     <div class="controls">
       <button type="button" class="button" data-action="play">
-        Pause
+        Start
       </button>
       <button type="button" class="button" data-action="reseed">
         New seed
@@ -97,9 +102,11 @@ import ResultsTable from './ResultsTable.astro';
       };
     };
     let drawPicture = createPicture();
-    const playButton = scene.querySelector('[data-action="play"]');
+    const playButton = scene.querySelector<HTMLElement>('[data-action="play"]');
+    const startButton = scene.querySelector<HTMLElement>('[data-action="start"]');
     let simulation = newSimulation();
-    let playing = !reducedMotion.matches;
+    // Wait for the visitor, so that they can read the introduction first.
+    let playing = false;
     let onScreen = true;
 
     const show = (stat: string, text: string) => {
@@ -118,11 +125,23 @@ import ResultsTable from './ResultsTable.astro';
       show('battles', (wins + losses).toLocaleString('en-US'));
       show('seed', String(simulation.seed).padStart(6, '0'));
     };
+    const playLabel = () => {
+      if (isFinished(simulation)) return 'Replay';
+      if (playing) return 'Pause';
+      return simulation.ticks === 0 ? 'Start' : 'Play';
+    };
     const setPlaying = (value: boolean) => {
       playing = value;
-      const label = isFinished(simulation) ? 'Replay' : playing ? 'Pause' : 'Play';
+      const label = playLabel();
       if (playButton) playButton.textContent = label;
+      if (startButton) startButton.hidden = label !== 'Start';
     };
+
+    startButton?.addEventListener('click', () => {
+      setPlaying(true);
+      // This button has just disappeared, so hand keyboard users over to the one that pauses.
+      playButton?.focus({ preventScroll: true });
+    });
 
     playButton?.addEventListener('click', () => {
       if (isFinished(simulation)) {
@@ -176,6 +195,20 @@ import ResultsTable from './ResultsTable.astro';
   .views {
     display: grid;
     gap: 4px;
+  }
+
+  .picture {
+    position: relative;
+  }
+
+  /* On the grass, below the fighters' feet. */
+  .start {
+    position: absolute;
+    bottom: 6%;
+    left: 50%;
+    padding: 0.4rem 1.25rem;
+    font-size: 1rem;
+    transform: translateX(-50%);
   }
 
   canvas {
