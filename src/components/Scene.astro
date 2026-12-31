@@ -2,20 +2,20 @@
 // A live Monte Carlo simulation: how often does the party beat the robot? Each visitor gets
 // their own random seed, but every run converges on the same answer.
 // See src/lib/battle.ts for the rules, src/lib/simulation.ts for the pace, and src/lib/arena.ts
-// for the drawing.
+// for the drawing. The text that floats above the battles is in src/lib/caption.ts.
 import ResultsChart from './ResultsChart.astro';
 import ResultsTable from './ResultsTable.astro';
+import { CAPTIONS } from '../lib/caption';
+
+// Screen readers can't see text drawn on a canvas, so it is repeated in the description.
+const explanation = CAPTIONS.map(({ lines }) => lines.join(' ')).join(' ');
+const description = `Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins. ${explanation}`;
 ---
 
 <div class="scene">
   <div class="views">
     <div class="picture">
-      <canvas
-        width="384"
-        height="160"
-        role="img"
-        aria-label="Three low-poly heroes battling a giant robot. The screen splits to show more and more battles, each turning blue if the party wins or red if the robot wins"
-      ></canvas>
+      <canvas width="384" height="160" role="img" aria-label={description}></canvas>
       <button type="button" class="start button" data-action="start" hidden>
         Start the simulation
       </button>
@@ -62,11 +62,12 @@ import ResultsTable from './ResultsTable.astro';
 </div>
 
 <script>
-  import { createFrame } from '../lib/polygons';
+  import { copyInto, createFrame } from '../lib/polygons';
   import { estimateWinChance } from '../lib/battle';
   import { formatPercent } from '../lib/chart';
   import { createChart } from '../lib/chartView';
   import { createArena } from '../lib/arena';
+  import { drawCaption } from '../lib/caption';
   import {
     createSimulation,
     finish,
@@ -95,9 +96,13 @@ import ResultsTable from './ResultsTable.astro';
       canvas.height = sideBySide.matches ? 256 : 160;
       const frame = createFrame(canvas.width, canvas.height);
       const image = new ImageData(frame.pixels, frame.width, frame.height);
-      const drawArena = createArena(frame);
+      // Finished battles are only drawn once, so the caption can't be drawn on top of them here.
+      const battles = createFrame(canvas.width, canvas.height);
+      const drawArena = createArena(battles);
       return (current: Simulation) => {
         drawArena(current);
+        copyInto(frame, battles, 0, 0);
+        drawCaption(frame, current);
         context.putImageData(image, 0, 0);
       };
     };
