@@ -43,6 +43,17 @@ test('results run from a flawless party win to a flawless robot win', () => {
   expect(resultBin({ party: 0, robot: FULL_HEALTH.robot })).toBe(BINS - 1);
 });
 
+test.each(['party', 'robot'] as const)('every %s win is in the bar for its health', (side) => {
+  const full = FULL_HEALTH[side];
+  for (let left = 1; left <= full; left++) {
+    const bin = resultBin({ party: 0, robot: 0, [side]: left });
+    const step = side === 'party' ? BINS / 2 - 1 - bin : bin - BINS / 2;
+    // Compare whole numbers, to avoid rounding errors: step/8 < left/full <= (step + 1)/8.
+    expect(left * (BINS / 2), `${left} health`).toBeGreaterThan(step * full);
+    expect(left * (BINS / 2), `${left} health`).toBeLessThanOrEqual((step + 1) * full);
+  }
+});
+
 describe('the simulation agrees with the exact answer', () => {
   test('the exact chances add up to 1', () => {
     expect(EXACT.sum).toBeCloseTo(1, 10);
