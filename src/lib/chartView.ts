@@ -87,7 +87,11 @@ function watchColumns(columns: readonly HTMLElement[], onChange: (bin: number) =
         onChange(-1);
       });
     }
-    // Tab reaches the chart once; the arrow keys then move between bars.
+    // Tab reaches the chart once; the arrow keys then move between bars. Only the latest bar
+    // can be reached with Tab, so that Tab and Shift+Tab both leave the chart.
+    column.addEventListener('focus', () => {
+      for (const other of columns) other.tabIndex = other === column ? 0 : -1;
+    });
     column.addEventListener('keydown', ({ key }) => {
       if (key === 'ArrowLeft') focusColumn(bin - 1);
       if (key === 'ArrowRight') focusColumn(bin + 1);

@@ -157,8 +157,9 @@ const description = `Three low-poly heroes battling a giant robot. The screen sp
       drawPicture = createPicture();
       draw();
     });
-    new IntersectionObserver(([entry]) => {
-      onScreen = entry?.isIntersecting ?? true;
+    new IntersectionObserver((entries) => {
+      // Several changes can arrive at once, oldest first. Only the latest matters.
+      onScreen = entries.at(-1)?.isIntersecting ?? true;
     }).observe(canvas);
 
     setInterval(() => {

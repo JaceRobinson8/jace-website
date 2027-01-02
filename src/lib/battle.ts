@@ -84,7 +84,8 @@ export const BINS = BINS_PER_SIDE * 2;
  * flawless robot win on the right, judged by how much health the winner has left.
  */
 export function resultBin({ party, robot }: Health): number {
-  const portion = (left: number, full: number) => Math.floor(((left - 1) / full) * BINS_PER_SIDE);
+  // Each bar includes its upper limit, so that full health falls in the last one.
+  const portion = (left: number, full: number) => Math.ceil((left / full) * BINS_PER_SIDE) - 1;
   return robot === 0
     ? BINS_PER_SIDE - 1 - portion(party, FULL_HEALTH.party)
     : BINS_PER_SIDE + portion(robot, FULL_HEALTH.robot);
