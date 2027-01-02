@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # One pull request for all the small updates; major versions get their own.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Stay on 6 until @astrojs/check and typescript-eslint support 7 (see AGENTS.md).
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+
+  # Actions are pinned to commits, so this is what keeps them up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
